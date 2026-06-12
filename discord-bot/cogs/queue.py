@@ -66,11 +66,22 @@ class CommissionView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
 
+    ALLOWED_USER_ID = 1464092636137783491
+    ALLOWED_ROLE_ID = 1512519209849065524
+
     async def _update_status(
         self,
         interaction: discord.Interaction,
         new_status: str,
     ):
+        is_allowed_user = interaction.user.id == self.ALLOWED_USER_ID
+        is_allowed_role = any(r.id == self.ALLOWED_ROLE_ID for r in interaction.user.roles)
+        if not (is_allowed_user or is_allowed_role):
+            await interaction.response.send_message(
+                "you don't have permission to update commission statuses.", ephemeral=True
+            )
+            return
+
         data = load_data()
         key = str(interaction.message.id)
 
