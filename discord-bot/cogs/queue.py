@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 import discord
@@ -154,7 +155,10 @@ class Queue(commands.Cog):
     async def cog_load(self):
         # Re-register persistent views so buttons keep working after restarts
         self.bot.add_view(CommissionView())
-        # Re-edit all existing commission messages to apply latest button styles
+        # Schedule button refresh as a background task (bot isn't ready yet at this point)
+        asyncio.ensure_future(self._refresh_existing_embeds())
+
+    async def _refresh_existing_embeds(self):
         await self.bot.wait_until_ready()
         data = load_data()
         for msg_id, commission in data.items():
