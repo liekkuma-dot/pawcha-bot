@@ -47,16 +47,16 @@ def build_embed(
 
     embed = discord.Embed(color=color)
 
-    embed.set_author(name="🎀·ೃ༄ queue")
-
     embed.description = (
-        "﹏9 🧁 e﹏\n"
-        f"` user ` • {customer.mention}\n"
-        f"` order ` • {order_channel.mention}\n"
-        f"` purchased ` • {purchased}\n"
+        "⠀ ⠀ ⠀ ⠀ ⠀<:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464> <a:1whitesparkles:1504268129533165720>  qυeυe ੭﹕﹒\n"
         "\n"
-        f"` payment ` • {payment}\n"
-        f"` fastpass ` • {'yes ✨' if fastpass else 'no'}"
+        "⠀ ⠀   ⠀  ⠀ ︶ ⏝ ︶ <:credstonap:1513943860915605766>  ︶ ⏝ ︶\n"
+        "\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *customer* : {customer.mention}\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *order* : {order_channel.mention}\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *items bought* : {purchased}\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *payment method* : {payment}\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *fastpass* : {'yes ✨' if fastpass else 'no'}"
     )
 
     embed.set_thumbnail(url=THUMBNAIL_URL)
