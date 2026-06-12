@@ -137,11 +137,11 @@ class CommissionView(discord.ui.View):
     async def btn_not_started(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._update_status(interaction, "not started")
 
-    @discord.ui.button(label="processing", style=discord.ButtonStyle.primary, custom_id="commission:processing")
+    @discord.ui.button(label="processing", style=discord.ButtonStyle.secondary, custom_id="commission:processing")
     async def btn_processing(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._update_status(interaction, "processing")
 
-    @discord.ui.button(label="finished", style=discord.ButtonStyle.success, custom_id="commission:finished")
+    @discord.ui.button(label="finished", style=discord.ButtonStyle.secondary, custom_id="commission:finished")
     async def btn_finished(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._update_status(interaction, "finished")
 
