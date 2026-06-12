@@ -39,12 +39,7 @@ def build_embed(
     fastpass: bool,
     status: str,
 ) -> discord.Embed:
-    status_colors = {
-        "not started": 0xb0b0b0,
-        "processing":  0xc9a0dc,
-        "finished":    0x98d98e,
-    }
-    color = status_colors.get(status, 0xc9a0dc)
+    color = 0xFBEEF5
 
     embed = discord.Embed(color=color)
 
@@ -134,15 +129,15 @@ class CommissionView(discord.ui.View):
         except discord.Forbidden:
             pass  # User has DMs closed
 
-    @discord.ui.button(label="not started", style=discord.ButtonStyle.secondary, custom_id="commission:not_started")
+    @discord.ui.button(label="pending..", style=discord.ButtonStyle.secondary, custom_id="commission:not_started")
     async def btn_not_started(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._update_status(interaction, "not started")
 
-    @discord.ui.button(label="processing", style=discord.ButtonStyle.secondary, custom_id="commission:processing")
+    @discord.ui.button(label="handling...", style=discord.ButtonStyle.secondary, custom_id="commission:processing")
     async def btn_processing(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._update_status(interaction, "processing")
 
-    @discord.ui.button(label="finished", style=discord.ButtonStyle.secondary, custom_id="commission:finished")
+    @discord.ui.button(label="completed !", style=discord.ButtonStyle.secondary, custom_id="commission:finished")
     async def btn_finished(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._update_status(interaction, "finished")
 
