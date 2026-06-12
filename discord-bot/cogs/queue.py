@@ -56,7 +56,7 @@ def build_embed(
         f"⠀ ⠀   ⠀  ⠀ ╰ *order* : {order_channel.mention}\n"
         f"⠀ ⠀   ⠀  ⠀ ╰ *items bought* : {purchased}\n"
         f"⠀ ⠀   ⠀  ⠀ ╰ *payment method* : {payment}\n"
-        f"⠀ ⠀   ⠀  ⠀ ╰ *fastpass* : {'yes ✨' if fastpass else 'no'}"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *fastpass* : {'yes' if fastpass else 'no'}"
     )
 
     embed.set_thumbnail(url=THUMBNAIL_URL)
@@ -152,8 +152,25 @@ class Queue(commands.Cog):
         self.bot = bot
 
     async def cog_load(self):
-        # Re-register persistent views on startup so buttons keep working after restarts
+        # Re-register persistent views so buttons keep working after restarts
         self.bot.add_view(CommissionView())
+        # Re-edit all existing commission messages to apply latest button styles
+        await self.bot.wait_until_ready()
+        data = load_data()
+        for msg_id, commission in data.items():
+            if commission.get("status") == "finished":
+                continue
+            try:
+                guild = self.bot.get_guild(commission["guild_id"])
+                if not guild:
+                    continue
+                channel = guild.get_channel(commission["channel_id"])
+                if not channel:
+                    continue
+                msg = await channel.fetch_message(int(msg_id))
+                await msg.edit(view=CommissionView())
+            except Exception:
+                pass
 
     @app_commands.command(name="queue", description="Add a new commission to the queue")
     @app_commands.describe(
@@ -173,6 +190,8 @@ class Queue(commands.Cog):
         payment: str,
         fastpass: bool,
     ):
+        await interaction.response.defer(ephemeral=True)
+
         embed = build_embed(
             customer=customer,
             order_channel=order,
@@ -195,19 +214,19 @@ class Queue(commands.Cog):
         # Save to data store
         data = load_data()
         data[str(msg.id)] = {
-            "guild_id":        interaction.guild_id,
-            "channel_id":      target_channel.id,
-            "customer_id":     customer.id,
-            "customer_name":   str(customer),
+            "guild_id":         interaction.guild_id,
+            "channel_id":       target_channel.id,
+            "customer_id":      customer.id,
+            "customer_name":    str(customer),
             "order_channel_id": order.id,
-            "purchased":       purchased,
-            "payment":         payment,
-            "fastpass":        fastpass,
-            "status":          "not started",
+            "purchased":        purchased,
+            "payment":          payment,
+            "fastpass":         fastpass,
+            "status":           "not started",
         }
         save_data(data)
 
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"Queue entry created for {customer.mention}!", ephemeral=True
         )
 
