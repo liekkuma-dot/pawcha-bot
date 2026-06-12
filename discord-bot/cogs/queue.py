@@ -124,18 +124,14 @@ class CommissionView(discord.ui.View):
         try:
             target = customer or await guild.fetch_member(commission["customer_id"])
             status_messages = {
-                "not started": "⏳ Your commission has been marked as **not started**.",
-                "processing":  "🎨 Your commission is now **being processed**! We're working on it.",
-                "finished":    "✅ Your commission is **finished**! Thank you for ordering! 🎀",
+                "not started": "your order is pending ! please be patient and do not rush ♡.",
+                "processing":  "your order is being worked on! make sure to stay in touch to get updates on your order.",
+                "finished":    "your order is completed! check your ticket if you haven't already to see finished product ♡.",
             }
             dm_embed = discord.Embed(
                 description=status_messages[new_status],
-                color=0xc9a0dc,
+                color=0xFBEEF5,
             )
-            dm_embed.set_author(name="Commission Status Update 🎀")
-            dm_embed.add_field(name="Purchased", value=commission["purchased"], inline=True)
-            dm_embed.add_field(name="Payment",   value=commission["payment"],   inline=True)
-            dm_embed.set_footer(text="Thank you for your order!")
             await target.send(embed=dm_embed)
         except discord.Forbidden:
             pass  # User has DMs closed
@@ -235,6 +231,16 @@ class Queue(commands.Cog):
             "status":           "not started",
         }
         save_data(data)
+
+        # DM the customer on queue creation
+        try:
+            dm_embed = discord.Embed(
+                description="your order is pending ! please be patient and do not rush ♡.",
+                color=0xFBEEF5,
+            )
+            await customer.send(embed=dm_embed)
+        except discord.Forbidden:
+            pass  # User has DMs closed
 
         await interaction.followup.send(
             f"Queue entry created for {customer.mention}!", ephemeral=True
