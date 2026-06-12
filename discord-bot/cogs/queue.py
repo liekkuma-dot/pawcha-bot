@@ -196,7 +196,14 @@ class Queue(commands.Cog):
         payment: str,
         fastpass: bool,
     ):
-        await interaction.response.defer(ephemeral=True)
+        # Acknowledge immediately so Discord doesn't time out
+        await interaction.response.send_message("adding to queue...", ephemeral=True)
+
+        target_channel = (
+            interaction.guild.get_channel(QUEUE_CHANNEL_ID)
+            if QUEUE_CHANNEL_ID
+            else interaction.channel
+        )
 
         embed = build_embed(
             customer=customer,
@@ -207,14 +214,6 @@ class Queue(commands.Cog):
             status="not started",
         )
         view = CommissionView()
-
-        # Post in designated queue channel or current channel
-        target_channel = (
-            interaction.guild.get_channel(QUEUE_CHANNEL_ID)
-            if QUEUE_CHANNEL_ID
-            else interaction.channel
-        )
-
         msg = await target_channel.send(embed=embed, view=view)
 
         # Save to data store
@@ -239,21 +238,30 @@ class Queue(commands.Cog):
                 color=0xFBEEF5,
             )
             await customer.send(embed=dm_embed)
+            print(f"DM sent to {customer} ({customer.id})")
         except discord.Forbidden:
-            pass  # User has DMs closed
+            print(f"Could not DM {customer} ({customer.id}) — DMs are closed")
+        except Exception as e:
+            print(f"DM error for {customer} ({customer.id}): {e}")
 
-        await interaction.followup.send(
-            f"Queue entry created for {customer.mention}!", ephemeral=True
+        await interaction.edit_original_response(
+            content=f"queue entry created for {customer.mention}!"
         )
 
     @queue.error
     async def queue_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
-        if isinstance(error, app_commands.MissingPermissions):
-            await interaction.response.send_message(
-                "You need **Administrator** permission to use this command.", ephemeral=True
-            )
-        else:
-            await interaction.response.send_message(f"Error: {error}", ephemeral=True)
+        msg = (
+            "you need **Administrator** permission to use this command."
+            if isinstance(error, app_commands.MissingPermissions)
+            else f"something went wrong: {error}"
+        )
+        try:
+            if interaction.response.is_done():
+                await interaction.edit_original_response(content=msg)
+            else:
+                await interaction.response.send_message(msg, ephemeral=True)
+        except Exception:
+            pass
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
