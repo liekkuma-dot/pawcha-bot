@@ -176,13 +176,13 @@ class Queue(commands.Cog):
             except Exception:
                 pass
 
-    @app_commands.command(name="queue", description="Add a new commission to the queue")
+    @app_commands.command(name="queue", description="adds a new comm to the queue")
     @app_commands.describe(
-        customer="The user placing the order",
-        order="The ticket/order channel",
-        purchased="What they purchased (e.g. beaded, ticket)",
-        payment="Payment method (e.g. robux, ugc pass)",
-        fastpass="Did they purchase a fastpass?",
+        customer="@ the customer that is ordering",
+        order="input order channel",
+        purchased="items bought",
+        payment="payment method",
+        fastpass="did customer purchase fastpass?",
     )
     @app_commands.checks.has_permissions(administrator=True)
     async def queue(
