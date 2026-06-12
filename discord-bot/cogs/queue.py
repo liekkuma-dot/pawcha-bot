@@ -1,0 +1,255 @@
+import json
+import os
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+# ── CONFIG ────────────────────────────────────────────────────────────────────
+# Paste your image URLs here
+THUMBNAIL_URL = "YOUR_THUMBNAIL_URL_HERE"
+BANNER_URL    = "YOUR_BANNER_URL_HERE"
+
+# The channel where queue embeds are posted (set to None to post in the command channel)
+QUEUE_CHANNEL_ID = None  # e.g. 1234567890
+
+# ── DATA STORE ────────────────────────────────────────────────────────────────
+DATA_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "commissions.json")
+
+
+def load_data() -> dict:
+    try:
+        with open(DATA_FILE, "r") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def save_data(data: dict):
+    with open(DATA_FILE, "w") as f:
+        json.dump(data, f, indent=2)
+
+
+# ── EMBED BUILDER ─────────────────────────────────────────────────────────────
+def build_embed(
+    customer: discord.Member,
+    order_channel: discord.TextChannel,
+    purchased: str,
+    payment: str,
+    fastpass: bool,
+    status: str,
+) -> discord.Embed:
+    status_colors = {
+        "not started": 0xb0b0b0,
+        "processing":  0xc9a0dc,
+        "finished":    0x98d98e,
+    }
+    color = status_colors.get(status, 0xc9a0dc)
+
+    embed = discord.Embed(color=color)
+
+    embed.set_author(name="🎀·ೃ༄ queue")
+
+    embed.description = (
+        "﹏9 🧁 e﹏\n"
+        f"` user ` • {customer.mention}\n"
+        f"` order ` • {order_channel.mention}\n"
+        f"` purchased ` • {purchased}\n"
+        "\n"
+        f"` payment ` • {payment}\n"
+        f"` fastpass ` • {'yes ✨' if fastpass else 'no'}"
+    )
+
+    embed.set_thumbnail(url=THUMBNAIL_URL)
+    embed.set_image(url=BANNER_URL)
+    embed.set_footer(text=f"status: {status}")
+    return embed
+
+
+# ── STATUS BUTTONS VIEW ───────────────────────────────────────────────────────
+class CommissionView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    async def _update_status(
+        self,
+        interaction: discord.Interaction,
+        new_status: str,
+    ):
+        data = load_data()
+        key = str(interaction.message.id)
+
+        if key not in data:
+            await interaction.response.send_message(
+                "Commission record not found.", ephemeral=True
+            )
+            return
+
+        commission = data[key]
+        old_status = commission["status"]
+
+        if old_status == new_status:
+            await interaction.response.send_message(
+                f"Status is already **{new_status}**.", ephemeral=True
+            )
+            return
+
+        commission["status"] = new_status
+        save_data(data)
+
+        guild = interaction.guild
+        customer = guild.get_member(commission["customer_id"])
+        order_channel = guild.get_channel(commission["order_channel_id"])
+
+        embed = build_embed(
+            customer=customer or await guild.fetch_member(commission["customer_id"]),
+            order_channel=order_channel,
+            purchased=commission["purchased"],
+            payment=commission["payment"],
+            fastpass=commission["fastpass"],
+            status=new_status,
+        )
+        await interaction.message.edit(embed=embed, view=self)
+        await interaction.response.send_message(
+            f"Status updated to **{new_status}**.", ephemeral=True
+        )
+
+        # DM the customer
+        try:
+            target = customer or await guild.fetch_member(commission["customer_id"])
+            status_messages = {
+                "not started": "⏳ Your commission has been marked as **not started**.",
+                "processing":  "🎨 Your commission is now **being processed**! We're working on it.",
+                "finished":    "✅ Your commission is **finished**! Thank you for ordering! 🎀",
+            }
+            dm_embed = discord.Embed(
+                description=status_messages[new_status],
+                color=0xc9a0dc,
+            )
+            dm_embed.set_author(name="Commission Status Update 🎀")
+            dm_embed.add_field(name="Purchased", value=commission["purchased"], inline=True)
+            dm_embed.add_field(name="Payment",   value=commission["payment"],   inline=True)
+            dm_embed.set_footer(text="Thank you for your order!")
+            await target.send(embed=dm_embed)
+        except discord.Forbidden:
+            pass  # User has DMs closed
+
+    @discord.ui.button(label="not started", style=discord.ButtonStyle.secondary, custom_id="commission:not_started")
+    async def btn_not_started(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._update_status(interaction, "not started")
+
+    @discord.ui.button(label="processing", style=discord.ButtonStyle.primary, custom_id="commission:processing")
+    async def btn_processing(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._update_status(interaction, "processing")
+
+    @discord.ui.button(label="finished", style=discord.ButtonStyle.success, custom_id="commission:finished")
+    async def btn_finished(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._update_status(interaction, "finished")
+
+
+# ── COG ───────────────────────────────────────────────────────────────────────
+class Queue(commands.Cog):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+
+    async def cog_load(self):
+        # Re-register persistent views on startup so buttons keep working after restarts
+        self.bot.add_view(CommissionView())
+
+    @app_commands.command(name="queue", description="Add a new commission to the queue")
+    @app_commands.describe(
+        customer="The user placing the order",
+        order="The ticket/order channel",
+        purchased="What they purchased (e.g. beaded, ticket)",
+        payment="Payment method (e.g. robux, ugc pass)",
+        fastpass="Did they purchase a fastpass?",
+    )
+    @app_commands.checks.has_permissions(administrator=True)
+    async def queue(
+        self,
+        interaction: discord.Interaction,
+        customer: discord.Member,
+        order: discord.TextChannel,
+        purchased: str,
+        payment: str,
+        fastpass: bool,
+    ):
+        embed = build_embed(
+            customer=customer,
+            order_channel=order,
+            purchased=purchased,
+            payment=payment,
+            fastpass=fastpass,
+            status="not started",
+        )
+        view = CommissionView()
+
+        # Post in designated queue channel or current channel
+        target_channel = (
+            interaction.guild.get_channel(QUEUE_CHANNEL_ID)
+            if QUEUE_CHANNEL_ID
+            else interaction.channel
+        )
+
+        msg = await target_channel.send(embed=embed, view=view)
+
+        # Save to data store
+        data = load_data()
+        data[str(msg.id)] = {
+            "guild_id":        interaction.guild_id,
+            "channel_id":      target_channel.id,
+            "customer_id":     customer.id,
+            "customer_name":   str(customer),
+            "order_channel_id": order.id,
+            "purchased":       purchased,
+            "payment":         payment,
+            "fastpass":        fastpass,
+            "status":          "not started",
+        }
+        save_data(data)
+
+        await interaction.response.send_message(
+            f"Queue entry created for {customer.mention}!", ephemeral=True
+        )
+
+    @queue.error
+    async def queue_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
+        if isinstance(error, app_commands.MissingPermissions):
+            await interaction.response.send_message(
+                "You need **Administrator** permission to use this command.", ephemeral=True
+            )
+        else:
+            await interaction.response.send_message(f"Error: {error}", ephemeral=True)
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member: discord.Member):
+        """Auto-ban anyone who leaves while they have an unfinished commission."""
+        data = load_data()
+        for key, commission in data.items():
+            if (
+                commission["guild_id"] == member.guild.id
+                and commission["customer_id"] == member.id
+                and commission["status"] != "finished"
+            ):
+                try:
+                    await member.guild.ban(
+                        discord.Object(id=member.id),
+                        reason=f"Left server before commission was finished (order: {commission['purchased']})",
+                        delete_message_days=0,
+                    )
+                    # Log to queue channel if set
+                    log_ch = (
+                        member.guild.get_channel(QUEUE_CHANNEL_ID)
+                        or member.guild.system_channel
+                    )
+                    if log_ch:
+                        await log_ch.send(
+                            f"🔨 **{member}** (`{member.id}`) was auto-banned for leaving "
+                            f"before their commission was finished."
+                        )
+                except discord.Forbidden:
+                    pass
+                break
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Queue(bot))

@@ -49,6 +49,7 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError):
 async def load_cogs():
     await bot.load_extension("cogs.general")
     await bot.load_extension("cogs.moderation")
+    await bot.load_extension("cogs.queue")
 
 
 async def main():
