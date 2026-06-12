@@ -78,7 +78,7 @@ class CommissionView(discord.ui.View):
         is_allowed_role = any(r.id == self.ALLOWED_ROLE_ID for r in interaction.user.roles)
         if not (is_allowed_user or is_allowed_role):
             await interaction.response.send_message(
-                "you don't have permission to update commission statuses.", ephemeral=True
+                "sorry, only owners can update the status of this order.", ephemeral=True
             )
             return
 
