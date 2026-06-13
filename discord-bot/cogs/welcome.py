@@ -54,7 +54,7 @@ class Welcome(commands.Cog):
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if welcome_channel is not None:
             await welcome_channel.send(
-                f"**goodbye** {member.display_name}, we hope u enjoyed your stay <a:crayon:1504269592082776095>"
+                f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
             )
 
         join_time = self._join_times.pop(member.id, None)
