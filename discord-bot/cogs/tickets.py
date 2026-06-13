@@ -92,7 +92,7 @@ class TicketTypeSelect(discord.ui.Select):
 
 class TicketTypeView(discord.ui.View):
     def __init__(self):
-        super().__init__(ephemeral=True)
+        super().__init__()
         self.add_item(TicketTypeSelect())
 
 

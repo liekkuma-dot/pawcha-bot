@@ -21,16 +21,6 @@ class Sticky(commands.Cog):
         # channel_id -> last sticky message id
         self._sticky_ids: dict[int, int] = {}
 
-    @commands.Cog.listener()
-    async def on_ready(self):
-        # Post stickies on startup so they're always present
-        for channel_id, text in STICKIES.items():
-            channel = self.bot.get_channel(channel_id)
-            if channel is None:
-                continue
-            msg = await channel.send(text)
-            self._sticky_ids[channel_id] = msg.id
-
     async def _bump_sticky(self, channel: discord.TextChannel):
         text = STICKIES[channel.id]
         old_id = self._sticky_ids.get(channel.id)
