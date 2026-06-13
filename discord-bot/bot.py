@@ -35,6 +35,7 @@ async def on_ready():
     # Sync commands only to the allowed guild so they don't appear elsewhere
     guild = discord.Object(id=ALLOWED_GUILD_ID)
     try:
+        bot.tree.copy_global_to(guild=guild)
         synced = await bot.tree.sync(guild=guild)
         print(f"Synced {len(synced)} slash command(s) to guild {ALLOWED_GUILD_ID}")
     except Exception as e:
