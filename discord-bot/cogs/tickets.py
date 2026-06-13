@@ -1,0 +1,162 @@
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+TICKET_PANEL_CHANNEL_ID = 1504427464494022656
+TICKET_CATEGORY_ID      = 1504258287347175545
+
+ALLOWED_USER_ID = 1464092636137783491
+ALLOWED_ROLE_ID = 1512519209849065524
+
+PANEL_TEXT = "click below to open a ticket!"
+
+
+def is_staff(member: discord.Member) -> bool:
+    if member.id == ALLOWED_USER_ID:
+        return True
+    return any(r.id == ALLOWED_ROLE_ID for r in member.roles)
+
+
+# ── TICKET TYPE SELECT ────────────────────────────────────────────────────────
+class TicketTypeSelect(discord.ui.Select):
+    def __init__(self):
+        options = [
+            discord.SelectOption(label="UGC", description="Open a UGC commission ticket", emoji="🎨"),
+            discord.SelectOption(label="Support", description="Open a support ticket", emoji="🛠️"),
+        ]
+        super().__init__(
+            placeholder="choose a ticket type...",
+            min_values=1,
+            max_values=1,
+            options=options,
+            custom_id="ticket_type_select",
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        ticket_type = self.values[0]
+        guild = interaction.guild
+        member = interaction.user
+        category = guild.get_channel(TICKET_CATEGORY_ID)
+
+        # Check if they already have an open ticket
+        safe_name = member.name.lower().replace(" ", "-")
+        existing = discord.utils.get(
+            guild.text_channels,
+            name=f"ticket-{safe_name}"
+        )
+        if existing:
+            await interaction.response.send_message(
+                f"you already have an open ticket: {existing.mention}",
+                ephemeral=True,
+            )
+            return
+
+        # Set permissions: private to the member + staff
+        overwrites = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            member: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
+            guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True),
+        }
+        staff_role = guild.get_role(ALLOWED_ROLE_ID)
+        if staff_role:
+            overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
+
+        channel = await guild.create_text_channel(
+            name=f"ticket-{safe_name}",
+            category=category,
+            overwrites=overwrites,
+            topic=f"{ticket_type} ticket for {member} ({member.id})",
+        )
+
+        embed = discord.Embed(
+            description=(
+                f"**{ticket_type} ticket** — {member.mention}\n\n"
+                "please describe your request and a staff member will be with you shortly.\n\n"
+                "-# click 🔒 **close ticket** below when you're done."
+            ),
+            color=0xFBEEF5,
+        )
+
+        await interaction.response.send_message(
+            f"ticket created: {channel.mention}", ephemeral=True
+        )
+        await channel.send(embed=embed, view=CloseTicketView())
+
+
+class TicketTypeView(discord.ui.View):
+    def __init__(self):
+        super().__init__(ephemeral=True)
+        self.add_item(TicketTypeSelect())
+
+
+# ── OPEN TICKET BUTTON ────────────────────────────────────────────────────────
+class TicketPanelView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(
+        label="open a ticket",
+        emoji="🧁",
+        style=discord.ButtonStyle.grey,
+        custom_id="open_ticket_btn",
+    )
+    async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message(
+            "what type of ticket would you like to open?",
+            view=TicketTypeView(),
+            ephemeral=True,
+        )
+
+
+# ── CLOSE TICKET BUTTON ───────────────────────────────────────────────────────
+class CloseTicketView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(
+        label="close ticket",
+        emoji="🔒",
+        style=discord.ButtonStyle.grey,
+        custom_id="close_ticket_btn",
+    )
+    async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_staff(interaction.user):
+            # Allow the ticket owner (channel name check) to close too
+            safe_name = interaction.user.name.lower().replace(" ", "-")
+            if interaction.channel.name != f"ticket-{safe_name}":
+                await interaction.response.send_message(
+                    "only staff can close tickets.", ephemeral=True
+                )
+                return
+
+        await interaction.response.send_message("closing ticket...")
+        await interaction.channel.delete()
+
+
+# ── COG ───────────────────────────────────────────────────────────────────────
+class Tickets(commands.Cog):
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        bot.add_view(TicketPanelView())
+        bot.add_view(CloseTicketView())
+
+    @app_commands.command(name="ticket-panel", description="Post the ticket panel in the ticket channel.")
+    async def ticket_panel(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=True)
+
+        if not is_staff(interaction.user):
+            await interaction.followup.send("you don't have permission to use this.", ephemeral=True)
+            return
+
+        channel = interaction.guild.get_channel(TICKET_PANEL_CHANNEL_ID)
+        if channel is None:
+            await interaction.followup.send("ticket panel channel not found.", ephemeral=True)
+            return
+
+        embed = discord.Embed(description=PANEL_TEXT, color=0xFBEEF5)
+        await channel.send(embed=embed, view=TicketPanelView())
+        await interaction.followup.send("ticket panel posted!", ephemeral=True)
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Tickets(bot))
