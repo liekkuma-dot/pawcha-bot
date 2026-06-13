@@ -1,7 +1,10 @@
 import discord
 from discord.ext import commands
+from datetime import datetime, timezone
 
-WELCOME_CHANNEL_ID = 1515161264681124001
+WELCOME_CHANNEL_ID  = 1515161264681124001
+QUICKLEAVE_LOG_ID   = 1499451370087120926
+QUICKLEAVE_MINUTES  = 30
 
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
 BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803120956244119/Untitled12_20260609134318.png?ex=6a2cb1d7&is=6a2b6057&hm=1817904b94c4d365c41a77cd7800e345a7f1cab1b7c902e76a2a7eec77437996&"
@@ -10,9 +13,15 @@ BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514
 class Welcome(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        # maps member_id -> datetime they joined (UTC)
+        self._join_times: dict[int, datetime] = {}
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
+        # Track join time for quick-leave detection
+        self._join_times[member.id] = datetime.now(timezone.utc)
+
+        # Send welcome embed
         channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if channel is None:
             print(f"[welcome] channel {WELCOME_CHANNEL_ID} not found")
@@ -38,6 +47,32 @@ class Welcome(commands.Cog):
         embed.set_image(url=BANNER_URL)
 
         await channel.send(embed=embed)
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member: discord.Member):
+        join_time = self._join_times.pop(member.id, None)
+        if join_time is None:
+            return
+
+        elapsed = (datetime.now(timezone.utc) - join_time).total_seconds() / 60
+        if elapsed > QUICKLEAVE_MINUTES:
+            return
+
+        # They left within 30 minutes — log it
+        log_channel = member.guild.get_channel(QUICKLEAVE_LOG_ID)
+        if log_channel is None:
+            print(f"[welcome] quickleave log channel {QUICKLEAVE_LOG_ID} not found")
+            return
+
+        minutes_stayed = int(elapsed)
+        embed = discord.Embed(
+            description=(
+                f"**{discord.utils.escape_markdown(str(member))}** left within **{minutes_stayed}m** of joining.\n"
+                f"-# id: `{member.id}`"
+            ),
+            color=0xFBEEF5,
+        )
+        await log_channel.send(embed=embed)
 
 
 async def setup(bot: commands.Bot):
