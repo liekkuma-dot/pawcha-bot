@@ -157,11 +157,12 @@ class Queue(commands.Cog):
     async def cog_load(self):
         # Re-register persistent views so buttons keep working after restarts
         self.bot.add_view(CommissionView())
-        # Schedule button refresh as a background task (bot isn't ready yet at this point)
+        # Delay embed refresh so it doesn't compete with startup
         asyncio.ensure_future(self._refresh_existing_embeds())
 
     async def _refresh_existing_embeds(self):
         await self.bot.wait_until_ready()
+        await asyncio.sleep(10)  # Wait 10s after ready before touching old messages
         data = load_data()
         for msg_id, commission in data.items():
             if commission.get("status") == "finished":
@@ -175,6 +176,7 @@ class Queue(commands.Cog):
                     continue
                 msg = await channel.fetch_message(int(msg_id))
                 await msg.edit(view=CommissionView())
+                await asyncio.sleep(1)  # Avoid rate limits between edits
             except Exception:
                 pass
 
@@ -186,7 +188,6 @@ class Queue(commands.Cog):
         payment="payment method",
         fastpass="did customer purchase fastpass?",
     )
-    @app_commands.checks.has_permissions(administrator=True)
     async def queue(
         self,
         interaction: discord.Interaction,
@@ -196,8 +197,17 @@ class Queue(commands.Cog):
         payment: str,
         fastpass: bool,
     ):
-        # Acknowledge immediately so Discord doesn't time out
+        # Respond FIRST — before any logic — so Discord never times out
         await interaction.response.send_message("adding to queue...", ephemeral=True)
+
+        # Manual permission check (safe to do after responding)
+        is_owner = interaction.user.id == CommissionView.ALLOWED_USER_ID
+        has_role = any(r.id == CommissionView.ALLOWED_ROLE_ID for r in interaction.user.roles)
+        if not (is_owner or has_role or interaction.user.guild_permissions.administrator):
+            await interaction.edit_original_response(
+                content="you don't have permission to use this command."
+            )
+            return
 
         target_channel = (
             interaction.guild.get_channel(QUEUE_CHANNEL_ID)
@@ -231,7 +241,8 @@ class Queue(commands.Cog):
         }
         save_data(data)
 
-        # DM the customer on queue creation
+        # DM the customer — notify user if it fails
+        dm_failed = False
         try:
             dm_embed = discord.Embed(
                 description="your order is pending ! please be patient and do not rush ♡.",
@@ -239,29 +250,17 @@ class Queue(commands.Cog):
             )
             await customer.send(embed=dm_embed)
             print(f"DM sent to {customer} ({customer.id})")
-        except discord.Forbidden:
-            print(f"Could not DM {customer} ({customer.id}) — DMs are closed")
+        except (discord.Forbidden, discord.HTTPException):
+            dm_failed = True
+            print(f"Could not DM {customer} ({customer.id}) — DMs closed or blocked")
         except Exception as e:
+            dm_failed = True
             print(f"DM error for {customer} ({customer.id}): {e}")
 
-        await interaction.edit_original_response(
-            content=f"queue entry created for {customer.mention}!"
-        )
-
-    @queue.error
-    async def queue_error(self, interaction: discord.Interaction, error: app_commands.AppCommandError):
-        msg = (
-            "you need **Administrator** permission to use this command."
-            if isinstance(error, app_commands.MissingPermissions)
-            else f"something went wrong: {error}"
-        )
-        try:
-            if interaction.response.is_done():
-                await interaction.edit_original_response(content=msg)
-            else:
-                await interaction.response.send_message(msg, ephemeral=True)
-        except Exception:
-            pass
+        reply = f"queue entry created for {customer.mention}!"
+        if dm_failed:
+            reply += "\n⚠️ couldn't pm customer due to settings."
+        await interaction.edit_original_response(content=reply)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
