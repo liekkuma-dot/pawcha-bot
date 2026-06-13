@@ -22,7 +22,7 @@ class Vouch(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @app_commands.command(name="vouch", description="Post a vouch embed.")
+    @app_commands.command(name="vouch", description="ready to vouch for your items?")
     @app_commands.describe(
         customer="@ yourself!",
         items="what did you purchase?",
