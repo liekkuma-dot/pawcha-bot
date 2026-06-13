@@ -50,6 +50,7 @@ async def load_cogs():
     await bot.load_extension("cogs.general")
     await bot.load_extension("cogs.moderation")
     await bot.load_extension("cogs.queue")
+    await bot.load_extension("cogs.welcome")
 
 
 async def main():
