@@ -24,11 +24,11 @@ class Vouch(commands.Cog):
 
     @app_commands.command(name="vouch", description="Post a vouch embed.")
     @app_commands.describe(
-        customer="Customer's name or @mention",
-        items="Item(s) they ordered",
-        rating="Rating out of 10",
-        total_price="Total price paid",
-        image="Attach an image for the vouch",
+        customer="@ yourself!",
+        items="what did you purchase?",
+        rating="rate the service out of 10",
+        total_price="what was the total price of your order?",
+        image="provide an image!",
     )
     @app_commands.choices(rating=[
         app_commands.Choice(name="1",  value=1),
