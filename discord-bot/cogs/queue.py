@@ -131,9 +131,9 @@ class CommissionView(discord.ui.View):
         try:
             target = customer or await guild.fetch_member(commission["customer_id"])
             status_messages = {
-                "not started": "your order is pending ! please be patient and do not rush ♡.",
-                "processing":  "your order is being worked on! make sure to stay in touch to get updates on your order.",
-                "finished":    "your order is completed! check your ticket if you haven't already to see finished product ♡.",
+                "not started": "your order is pending in /pawcha! please be patient and do not rush ♡.",
+                "processing":  "your order is being worked on in /pawcha! make sure to stay in touch to get updates on your order.",
+                "finished":    "your order in /pawcha is completed! check your ticket if you haven't already to see finished product ♡.",
             }
             dm_embed = discord.Embed(
                 description=status_messages[new_status],
@@ -250,7 +250,7 @@ class Queue(commands.Cog):
         dm_failed = False
         try:
             dm_embed = discord.Embed(
-                description="your order is pending ! please be patient and do not rush ♡.",
+                description="your order is pending in /pawcha! please be patient and do not rush ♡.",
                 color=0xFBEEF5,
             )
             await customer.send(embed=dm_embed)
