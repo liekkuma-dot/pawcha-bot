@@ -2,6 +2,7 @@ import os
 import discord
 from discord.ext import commands
 from dotenv import load_dotenv
+from datetime import datetime, timezone
 
 load_dotenv()
 
@@ -25,12 +26,13 @@ async def on_ready():
     except Exception as e:
         print(f"Failed to sync commands: {e}")
 
-
-@bot.event
-async def on_member_join(member: discord.Member):
-    channel = member.guild.system_channel
-    if channel:
-        await channel.send(f"Welcome to the server, {member.mention}!")
+    await bot.change_presence(
+        activity=discord.Activity(
+            type=discord.ActivityType.watching,
+            name="/pawcha's customers .. 👀",
+            start=datetime.now(timezone.utc),
+        )
+    )
 
 
 @bot.event
