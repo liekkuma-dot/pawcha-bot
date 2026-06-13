@@ -37,6 +37,9 @@ class TicketTypeSelect(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction):
+        # Defer immediately so Discord doesn't time out
+        await interaction.response.defer(ephemeral=True)
+
         ticket_type = self.values[0]
         guild = interaction.guild
         member = interaction.user
@@ -49,7 +52,7 @@ class TicketTypeSelect(discord.ui.Select):
             name=f"ticket-{safe_name}"
         )
         if existing:
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"you already have an open ticket: {existing.mention}",
                 ephemeral=True,
             )
@@ -84,10 +87,10 @@ class TicketTypeSelect(discord.ui.Select):
             color=0xFBEEF5,
         )
 
-        await interaction.response.send_message(
+        await channel.send(embed=embed, view=CloseTicketView())
+        await interaction.followup.send(
             f"ticket created: {channel.mention}", ephemeral=True
         )
-        await channel.send(embed=embed, view=CloseTicketView())
 
 
 class TicketTypeView(discord.ui.View):
