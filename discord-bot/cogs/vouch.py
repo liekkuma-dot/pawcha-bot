@@ -6,16 +6,16 @@ from discord.ext import commands
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
 BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803120956244119/Untitled12_20260609134318.png?ex=6a2cb1d7&is=6a2b6057&hm=1817904b94c4d365c41a77cd7800e345a7f1cab1b7c902e76a2a7eec77437996&"
 
-ALLOWED_USER_ID = 1464092636137783491
-ALLOWED_ROLE_ID = 1512519209849065524
+VOUCH_MIN_ROLE_ID = 1515159998043259003
 
 
 def is_allowed(interaction: discord.Interaction) -> bool:
-    if interaction.user.id == ALLOWED_USER_ID:
-        return True
-    if isinstance(interaction.user, discord.Member):
-        return any(r.id == ALLOWED_ROLE_ID for r in interaction.user.roles)
-    return False
+    if not isinstance(interaction.user, discord.Member):
+        return False
+    min_role = interaction.guild.get_role(VOUCH_MIN_ROLE_ID)
+    if min_role is None:
+        return False
+    return interaction.user.top_role.position >= min_role.position
 
 
 class Vouch(commands.Cog):
