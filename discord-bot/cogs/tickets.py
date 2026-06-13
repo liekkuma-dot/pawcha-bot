@@ -5,8 +5,8 @@ from discord.ext import commands
 TICKET_PANEL_CHANNEL_ID = 1504427464494022656
 TICKET_CATEGORY_ID      = 1504258287347175545
 
-ALLOWED_USER_ID = 1464092636137783491
-ALLOWED_ROLE_ID = 1512519209849065524
+ALLOWED_USER_ID    = 1464092636137783491
+TICKET_MIN_ROLE_ID = 1514067642863059025
 
 PANEL_TEXT = "click below to open a ticket!"
 
@@ -14,7 +14,11 @@ PANEL_TEXT = "click below to open a ticket!"
 def is_staff(member: discord.Member) -> bool:
     if member.id == ALLOWED_USER_ID:
         return True
-    return any(r.id == ALLOWED_ROLE_ID for r in member.roles)
+    guild = member.guild
+    min_role = guild.get_role(TICKET_MIN_ROLE_ID)
+    if min_role is None:
+        return False
+    return member.top_role.position >= min_role.position
 
 
 # ── TICKET TYPE SELECT ────────────────────────────────────────────────────────
@@ -51,15 +55,18 @@ class TicketTypeSelect(discord.ui.Select):
             )
             return
 
-        # Set permissions: private to the member + staff
+        # Set permissions: private to the member + any role at/above TICKET_MIN_ROLE_ID
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(view_channel=False),
             member: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
             guild.me: discord.PermissionOverwrite(view_channel=True, send_messages=True, manage_channels=True),
         }
-        staff_role = guild.get_role(ALLOWED_ROLE_ID)
-        if staff_role:
-            overwrites[staff_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
+        min_role = guild.get_role(TICKET_MIN_ROLE_ID)
+        if min_role:
+            staff_perms = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
+            for role in guild.roles:
+                if role.position >= min_role.position:
+                    overwrites[role] = staff_perms
 
         channel = await guild.create_text_channel(
             name=f"ticket-{safe_name}",
