@@ -71,6 +71,7 @@ async def load_cogs():
     await bot.load_extension("cogs.sticky")
     await bot.load_extension("cogs.verify")
     await bot.load_extension("cogs.tickets")
+    await bot.load_extension("cogs.autoresponder")
 
 
 async def main():
