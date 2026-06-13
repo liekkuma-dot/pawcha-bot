@@ -50,6 +50,13 @@ class Welcome(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
+        # Send goodbye message to welcome channel
+        welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
+        if welcome_channel is not None:
+            await welcome_channel.send(
+                f"**goodbye** {member.display_name}, we hope u enjoyed your stay <a:crayon:1504269592082776095>"
+            )
+
         join_time = self._join_times.pop(member.id, None)
         if join_time is None:
             return
