@@ -32,6 +32,16 @@ class Moderation(commands.Cog):
             await interaction.followup.send("you can't ban yourself.", ephemeral=True)
             return
 
+        # DM the user before banning
+        try:
+            dm_embed = discord.Embed(
+                description=f"you have been banned from **{interaction.guild.name}**.\n**reason:** {reason}",
+                color=0xFBEEF5,
+            )
+            await member.send(embed=dm_embed)
+        except discord.Forbidden:
+            pass
+
         await member.ban(reason=reason)
         await interaction.followup.send(f"banned **{member}** — {reason}", ephemeral=True)
 
@@ -50,6 +60,29 @@ class Moderation(commands.Cog):
 
         await member.kick(reason=reason)
         await interaction.followup.send(f"kicked **{member}** — {reason}", ephemeral=True)
+
+
+    # ── /unban ────────────────────────────────────────────────────────────────
+    @app_commands.command(name="unban", description="Unban a user by their Discord ID.")
+    @app_commands.describe(user_id="The Discord ID of the user to unban")
+    async def unban(self, interaction: discord.Interaction, user_id: str):
+        await interaction.response.defer(ephemeral=True)
+
+        if not is_allowed(interaction):
+            await interaction.followup.send("you don't have permission to use this.", ephemeral=True)
+            return
+
+        try:
+            user = await self.bot.fetch_user(int(user_id))
+        except (discord.NotFound, ValueError):
+            await interaction.followup.send("couldn't find a user with that ID.", ephemeral=True)
+            return
+
+        try:
+            await interaction.guild.unban(user)
+            await interaction.followup.send(f"unbanned **{user}**.", ephemeral=True)
+        except discord.NotFound:
+            await interaction.followup.send("that user isn't banned.", ephemeral=True)
 
 
 async def setup(bot: commands.Bot):
