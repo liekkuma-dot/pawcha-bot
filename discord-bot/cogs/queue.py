@@ -73,6 +73,7 @@ class CommissionView(discord.ui.View):
         self,
         interaction: discord.Interaction,
         new_status: str,
+        button: discord.ui.Button,
     ):
         is_allowed_user = interaction.user.id == self.ALLOWED_USER_ID
         is_allowed_role = any(r.id == self.ALLOWED_ROLE_ID for r in interaction.user.roles)
@@ -116,9 +117,8 @@ class CommissionView(discord.ui.View):
             status=new_status,
         )
 
-        # Disable all buttons so they can't be pressed again
-        for item in self.children:
-            item.disabled = True
+        # Disable only the button that was just pressed
+        button.disabled = True
 
         await interaction.message.edit(embed=embed, view=self)
         await interaction.response.send_message(
@@ -143,15 +143,15 @@ class CommissionView(discord.ui.View):
 
     @discord.ui.button(label="pending..", style=discord.ButtonStyle.secondary, custom_id="commission:not_started")
     async def btn_not_started(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._update_status(interaction, "not started")
+        await self._update_status(interaction, "not started", button)
 
     @discord.ui.button(label="handling...", style=discord.ButtonStyle.secondary, custom_id="commission:processing")
     async def btn_processing(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._update_status(interaction, "processing")
+        await self._update_status(interaction, "processing", button)
 
     @discord.ui.button(label="completed !", style=discord.ButtonStyle.secondary, custom_id="commission:finished")
     async def btn_finished(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self._update_status(interaction, "finished")
+        await self._update_status(interaction, "finished", button)
 
 
 # ── COG ───────────────────────────────────────────────────────────────────────
