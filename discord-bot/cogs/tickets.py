@@ -21,8 +21,8 @@ def is_staff(member: discord.Member) -> bool:
 class TicketTypeSelect(discord.ui.Select):
     def __init__(self):
         options = [
-            discord.SelectOption(label="UGC", description="Open a UGC commission ticket", emoji="🎨"),
-            discord.SelectOption(label="Support", description="Open a support ticket", emoji="🛠️"),
+            discord.SelectOption(label="ugc 𝜗𝜚", value="UGC"),
+            discord.SelectOption(label="support 𝜗𝜚", value="Support"),
         ]
         super().__init__(
             placeholder="choose a ticket type...",
@@ -95,7 +95,7 @@ class TicketPanelView(discord.ui.View):
         super().__init__(timeout=None)
 
     @discord.ui.button(
-        label="open a ticket",
+        label="",
         emoji="🧁",
         style=discord.ButtonStyle.grey,
         custom_id="open_ticket_btn",
