@@ -63,8 +63,10 @@ def build_embed(
 
 # ── STATUS BUTTONS VIEW ───────────────────────────────────────────────────────
 class CommissionView(discord.ui.View):
-    def __init__(self):
+    def __init__(self, lock_pending: bool = False):
         super().__init__(timeout=None)
+        if lock_pending:
+            self.btn_not_started.disabled = True
 
     ALLOWED_USER_ID = 1464092636137783491
     ALLOWED_ROLE_ID = 1512519209849065524
@@ -226,7 +228,7 @@ class Queue(commands.Cog):
             fastpass=fastpass,
             status="not started",
         )
-        view = CommissionView()
+        view = CommissionView(lock_pending=True)
         msg = await target_channel.send(embed=embed, view=view)
 
         # Save to data store
