@@ -115,6 +115,11 @@ class CommissionView(discord.ui.View):
             fastpass=commission["fastpass"],
             status=new_status,
         )
+
+        # Disable all buttons so they can't be pressed again
+        for item in self.children:
+            item.disabled = True
+
         await interaction.message.edit(embed=embed, view=self)
         await interaction.response.send_message(
             f"Status updated to **{new_status}**.", ephemeral=True
