@@ -200,12 +200,10 @@ class Queue(commands.Cog):
         # Respond FIRST — before any logic — so Discord never times out
         await interaction.response.send_message("adding to queue...", ephemeral=True)
 
-        # Manual permission check (safe to do after responding)
-        is_owner = interaction.user.id == CommissionView.ALLOWED_USER_ID
-        has_role = any(r.id == CommissionView.ALLOWED_ROLE_ID for r in interaction.user.roles)
-        if not (is_owner or has_role or interaction.user.guild_permissions.administrator):
+        # Only the bot owner can run this command
+        if interaction.user.id != CommissionView.ALLOWED_USER_ID:
             await interaction.edit_original_response(
-                content="you don't have permission to use this command."
+                content="sorry, only the owner can use this command."
             )
             return
 
