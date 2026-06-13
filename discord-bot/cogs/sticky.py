@@ -31,17 +31,8 @@ class Sticky(commands.Cog):
             msg = await channel.send(text)
             self._sticky_ids[channel_id] = msg.id
 
-    @commands.Cog.listener()
-    async def on_message(self, message: discord.Message):
-        if message.channel.id not in STICKIES:
-            return
-        if message.author.id == self.bot.user.id:
-            return
-
-        channel = message.channel
+    async def _bump_sticky(self, channel: discord.TextChannel):
         text = STICKIES[channel.id]
-
-        # Delete previous sticky for this channel
         old_id = self._sticky_ids.get(channel.id)
         if old_id:
             try:
@@ -49,9 +40,29 @@ class Sticky(commands.Cog):
                 await old.delete()
             except (discord.NotFound, discord.Forbidden):
                 pass
-
         new_sticky = await channel.send(text)
         self._sticky_ids[channel.id] = new_sticky.id
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.channel.id not in STICKIES:
+            return
+        if message.author.id == self.bot.user.id:
+            return
+        await self._bump_sticky(message.channel)
+
+    @commands.Cog.listener()
+    async def on_interaction(self, interaction: discord.Interaction):
+        if interaction.channel_id not in STICKIES:
+            return
+        if interaction.type != discord.InteractionType.application_command:
+            return
+        # Wait briefly so the command response appears before the sticky
+        import asyncio
+        await asyncio.sleep(1)
+        channel = self.bot.get_channel(interaction.channel_id)
+        if channel:
+            await self._bump_sticky(channel)
 
 
 async def setup(bot: commands.Bot):
