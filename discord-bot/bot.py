@@ -8,6 +8,8 @@ load_dotenv()
 
 TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 
+ALLOWED_GUILD_ID = 1499443664135651562
+
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
@@ -15,14 +17,26 @@ intents.members = True
 bot = commands.Bot(command_prefix="!", intents=intents)
 
 
+# Block all slash commands from outside the allowed guild
+@bot.tree.interaction_check
+async def guild_only(interaction: discord.Interaction) -> bool:
+    if interaction.guild_id != ALLOWED_GUILD_ID:
+        await interaction.response.send_message("this bot is private.", ephemeral=True)
+        return False
+    return True
+
+
 @bot.event
 async def on_ready():
     print(f"Logged in as {bot.user} (ID: {bot.user.id})")
     print(f"Connected to {len(bot.guilds)} server(s)")
     print("------")
+
+    # Sync commands only to the allowed guild so they don't appear elsewhere
+    guild = discord.Object(id=ALLOWED_GUILD_ID)
     try:
-        synced = await bot.tree.sync()
-        print(f"Synced {len(synced)} slash command(s)")
+        synced = await bot.tree.sync(guild=guild)
+        print(f"Synced {len(synced)} slash command(s) to guild {ALLOWED_GUILD_ID}")
     except Exception as e:
         print(f"Failed to sync commands: {e}")
 
@@ -38,13 +52,12 @@ async def on_ready():
 @bot.event
 async def on_command_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.CommandNotFound):
-        await ctx.send("Unknown command. Use `!help` to see available commands.")
+        return
     elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send(f"Missing argument: `{error.param.name}`. Use `!help {ctx.command}` for usage.")
+        await ctx.send(f"Missing argument: `{error.param.name}`.")
     elif isinstance(error, commands.BadArgument):
-        await ctx.send(f"Invalid argument. Use `!help {ctx.command}` for usage.")
+        await ctx.send("Invalid argument.")
     else:
-        await ctx.send(f"An error occurred: {error}")
         raise error
 
 
