@@ -78,11 +78,18 @@ class TicketTypeSelect(discord.ui.Select):
             topic=f"{ticket_type} ticket for {member} ({member.id})",
         )
 
+        reason = ticket_type.lower()
         embed = discord.Embed(
             description=(
-                f"**{ticket_type} ticket** — {member.mention}\n\n"
-                "please describe your request and a staff member will be with you shortly.\n\n"
-                "-# click 🔒 **close ticket** below when you're done."
+                f"<:credstonap:1513943860915605766> <a:1whitesparkles:1504268129533165720> <:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464> *ticket created for : {reason}*\n\n"
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260>\n\n"
+                "**if ticket was opened for ugc, type .fonts to see our font list!**\n\n"
+                "**if ticket was open for support, please by reasonable and provide clear proof of claims**\n\n"
+                "-# you may ping the owner/staff once, after that you must be patient and wait for response"
             ),
             color=0xFBEEF5,
         )
