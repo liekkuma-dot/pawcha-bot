@@ -20,7 +20,7 @@ class Moderation(commands.Cog):
         self.bot = bot
 
     # ── /ban ─────────────────────────────────────────────────────────────────
-    @app_commands.command(name="ban", description="Ban a member from the server.")
+    @app_commands.command(name="ban", description="bans a member from pawcha")
     @app_commands.describe(member="The member to ban", reason="Reason for the ban")
     async def ban(self, interaction: discord.Interaction, member: discord.Member, reason: str = "no reason provided"):
         await interaction.response.defer(ephemeral=True)
@@ -63,7 +63,7 @@ class Moderation(commands.Cog):
 
 
     # ── /unban ────────────────────────────────────────────────────────────────
-    @app_commands.command(name="unban", description="Unban a user by their Discord ID.")
+    @app_commands.command(name="unban", description="unbans a member from pawcha")
     @app_commands.describe(user_id="The Discord ID of the user to unban")
     async def unban(self, interaction: discord.Interaction, user_id: str):
         await interaction.response.defer(ephemeral=True)
