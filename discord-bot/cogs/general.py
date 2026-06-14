@@ -89,14 +89,6 @@ class General(commands.Cog):
         minutes, seconds = divmod(remainder, 60)
         await ctx.send(f"Uptime: **{hours}h {minutes}m {seconds}s**")
 
-    @app_commands.command(name="ping", description="Check the bot's latency")
-    async def slash_ping(self, interaction: discord.Interaction):
-        latency = round(self.bot.latency * 1000)
-        await interaction.response.send_message(f"Pong! Latency: **{latency}ms**")
-
-    @app_commands.command(name="hello", description="Say hello to the bot")
-    async def slash_hello(self, interaction: discord.Interaction):
-        await interaction.response.send_message(f"Hello, {interaction.user.mention}!")
 
 
 async def setup(bot: commands.Bot):
