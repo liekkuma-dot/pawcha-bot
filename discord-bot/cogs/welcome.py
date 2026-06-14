@@ -3,6 +3,7 @@ from discord.ext import commands
 from datetime import datetime, timezone
 
 WELCOME_CHANNEL_ID  = 1515161264681124001
+BOOST_CHANNEL_ID    = 1504262441528197200
 QUICKLEAVE_LOG_ID   = 1499451370087120926
 QUICKLEAVE_MINUTES  = 30
 
@@ -47,6 +48,30 @@ class Welcome(commands.Cog):
         embed.set_image(url=BANNER_URL)
 
         await channel.send(embed=embed)
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before: discord.Member, after: discord.Member):
+        # Detect when someone starts boosting
+        if before.premium_since is None and after.premium_since is not None:
+            channel = after.guild.get_channel(BOOST_CHANNEL_ID)
+            if channel is None:
+                return
+            description = (
+                f"# ty for boosting {after.mention}\n"
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
+                "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260>\n\n"
+                "<:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464> - *make a ticket under support to claim ur personal role*\n\n"
+                "<a:1whitesparkles:1504268129533165720> <#1504427464494022656>\n\n"
+                "<:credstonap:1513943860915605766> - *if you unboost your role will be revoked*"
+            )
+            embed = discord.Embed(description=description, color=0xFBEEF5)
+            embed.set_thumbnail(url=THUMBNAIL_URL)
+            embed.set_image(url=BANNER_URL)
+            await channel.send(embed=embed)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
