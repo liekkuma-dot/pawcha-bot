@@ -46,7 +46,7 @@ class Moderation(commands.Cog):
         await interaction.followup.send(f"banned **{member}** — {reason}", ephemeral=True)
 
     # ── /kick ─────────────────────────────────────────────────────────────────
-    @app_commands.command(name="kick", description="Kick a member from the server.")
+    @app_commands.command(name="kick", description="kicks a member from pawcha")
     @app_commands.describe(member="The member to kick", reason="Reason for the kick")
     async def kick(self, interaction: discord.Interaction, member: discord.Member, reason: str = "no reason provided"):
         await interaction.response.defer(ephemeral=True)
