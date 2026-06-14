@@ -91,5 +91,20 @@ class General(commands.Cog):
 
 
 
+    @app_commands.command(name="tax", description="calculate robux after the 30% marketplace tax")
+    @app_commands.describe(robux="the amount of robux you want to receive")
+    async def tax(self, interaction: discord.Interaction, robux: int):
+        charge = round(robux / 0.7)
+        after_tax = round(charge * 0.7)
+        embed = discord.Embed(
+            description=(
+                f"to receive **{robux:,} R$** you need to charge **{charge:,} R$**\n"
+                f"-# roblox takes 30% — you'll get back {after_tax:,} R$"
+            ),
+            color=0xFBEEF5,
+        )
+        await interaction.response.send_message(embed=embed)
+
+
 async def setup(bot: commands.Bot):
     await bot.add_cog(General(bot))
