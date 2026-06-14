@@ -34,11 +34,6 @@ async def on_ready():
 
     guild = discord.Object(id=ALLOWED_GUILD_ID)
     try:
-        # Wipe any old global commands so there are no duplicates
-        bot.tree.clear_commands(guild=None)
-        await bot.tree.sync()
-
-        # Sync all commands to the allowed guild only
         bot.tree.copy_global_to(guild=guild)
         synced = await bot.tree.sync(guild=guild)
         print(f"Synced {len(synced)} slash command(s) to guild {ALLOWED_GUILD_ID}")
