@@ -91,7 +91,7 @@ class General(commands.Cog):
 
 
 
-    @app_commands.command(name="tax", description="calculate robux after the 30% marketplace tax")
+    @app_commands.command(name="tax", description="calculate robux after the 30% gamepass tax")
     @app_commands.describe(robux="the amount of robux you want to receive")
     async def tax(self, interaction: discord.Interaction, robux: int):
         charge = round(robux / 0.7)
@@ -99,7 +99,7 @@ class General(commands.Cog):
         embed = discord.Embed(
             description=(
                 f"to receive **{robux:,} R$** you need to charge **{charge:,} R$**\n"
-                f"-# roblox takes 30% — you'll get back {after_tax:,} R$"
+                f"-# roblox takes 30% gamepass tax — you'll get back {after_tax:,} R$"
             ),
             color=0xFBEEF5,
         )
