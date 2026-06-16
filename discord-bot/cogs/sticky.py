@@ -12,6 +12,9 @@ STICKIES: dict[int, str] = {
     1515174832667623475: (
         "<a:noted:1504268972470567034> use **/verify** to gain access to my portfolio!"
     ),
+    1516174858210250835: (
+        "<a:pinkpointingarrow:1499458586760314881> *you* can type *!ask* before, or after your question to ping staff!"
+    ),
 }
 
 
