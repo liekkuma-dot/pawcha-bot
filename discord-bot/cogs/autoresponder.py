@@ -1,15 +1,16 @@
 import os
-import sys
 import discord
 from discord.ext import commands
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from utils import should_skip
 
 FONTS_IMAGE   = os.path.join(os.path.dirname(__file__), "..", "data", "fonts.png")
 DIVIDER_IMAGE = os.path.join(os.path.dirname(__file__), "..", "data", "divider.png")
 
 ASK_ROLE_ID = 1516457635375743107
+
+# When running alongside the published production bot (which handles .fonts),
+# only handle commands that were added after the last publish.
+# NODE_ENV=production is set on the production VM; the local dev instance has no NODE_ENV.
+IS_LOCAL = os.getenv("NODE_ENV") != "production"
 
 
 class Autoresponder(commands.Cog):
@@ -23,23 +24,23 @@ class Autoresponder(commands.Cog):
 
         content = message.content.strip()
 
-        if content.lower() == ".fonts":
-            if not await should_skip(message.channel, self.bot.user.id):
-                await message.channel.send(file=discord.File(FONTS_IMAGE))
+        # .fonts — production already handles this; only respond when running alone
+        if content.lower() == ".fonts" and not IS_LOCAL:
+            await message.channel.send(file=discord.File(FONTS_IMAGE))
 
-        if content.lower() == ".divider":
-            if not await should_skip(message.channel, self.bot.user.id):
-                try:
-                    await message.delete()
-                except (discord.Forbidden, discord.NotFound):
-                    pass
-                await message.channel.send(file=discord.File(DIVIDER_IMAGE))
+        # .divider — added after publish, only local handles it
+        if content.lower() == ".divider" and IS_LOCAL:
+            try:
+                await message.delete()
+            except (discord.Forbidden, discord.NotFound):
+                pass
+            await message.channel.send(file=discord.File(DIVIDER_IMAGE))
 
-        if content.lower().startswith("!ask"):
-            if not await should_skip(message.channel, self.bot.user.id):
-                await message.channel.send(
-                    f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
-                )
+        # !ask — added after publish, only local handles it
+        if content.lower().startswith("!ask") and IS_LOCAL:
+            await message.channel.send(
+                f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
+            )
 
 
 async def setup(bot: commands.Bot):

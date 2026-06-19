@@ -1,11 +1,7 @@
 import os
-import sys
 import discord
 from discord.ext import commands
 from datetime import datetime, timezone
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from utils import should_skip
 
 WELCOME_CHANNEL_ID  = 1515161264681124001
 BOOST_CHANNEL_ID    = 1504262441528197200
@@ -14,6 +10,10 @@ QUICKLEAVE_MINUTES  = 30
 
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
 BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803120956244119/Untitled12_20260609134318.png?ex=6a2cb1d7&is=6a2b6057&hm=1817904b94c4d365c41a77cd7800e345a7f1cab1b7c902e76a2a7eec77437996&"
+
+# Production handles welcome/goodbye/boost. When running locally alongside
+# production, stay silent on these events to avoid duplicates.
+IS_LOCAL = os.getenv("NODE_ENV") != "production"
 
 
 class Welcome(commands.Cog):
@@ -24,13 +24,13 @@ class Welcome(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
-        # Track join time for quick-leave detection
         self._join_times[member.id] = datetime.now(timezone.utc)
 
-        # Send welcome embed
+        if IS_LOCAL:
+            return
+
         channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if channel is None:
-            print(f"[welcome] channel {WELCOME_CHANNEL_ID} not found")
             return
 
         description = (
@@ -51,13 +51,13 @@ class Welcome(commands.Cog):
         embed = discord.Embed(description=description, color=0xFBEEF5)
         embed.set_thumbnail(url=THUMBNAIL_URL)
         embed.set_image(url=BANNER_URL)
-
-        if not await should_skip(channel, self.bot.user.id):
-            await channel.send(embed=embed)
+        await channel.send(embed=embed)
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
-        # Detect when someone starts boosting
+        if IS_LOCAL:
+            return
+
         if before.premium_since is None and after.premium_since is not None:
             channel = after.guild.get_channel(BOOST_CHANNEL_ID)
             if channel is None:
@@ -77,19 +77,21 @@ class Welcome(commands.Cog):
             embed = discord.Embed(description=description, color=0xFBEEF5)
             embed.set_thumbnail(url=THUMBNAIL_URL)
             embed.set_image(url=BANNER_URL)
-            if not await should_skip(channel, self.bot.user.id):
-                await channel.send(embed=embed)
+            await channel.send(embed=embed)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
-        # Send goodbye message to welcome channel
+        join_time = self._join_times.pop(member.id, None)
+
+        if IS_LOCAL:
+            return
+
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
-        if welcome_channel is not None and not await should_skip(welcome_channel, self.bot.user.id):
+        if welcome_channel is not None:
             await welcome_channel.send(
                 f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
             )
 
-        join_time = self._join_times.pop(member.id, None)
         if join_time is None:
             return
 
@@ -97,10 +99,8 @@ class Welcome(commands.Cog):
         if elapsed > QUICKLEAVE_MINUTES:
             return
 
-        # They left within 30 minutes — log it
         log_channel = member.guild.get_channel(QUICKLEAVE_LOG_ID)
         if log_channel is None:
-            print(f"[welcome] quickleave log channel {QUICKLEAVE_LOG_ID} not found")
             return
 
         minutes_stayed = int(elapsed)

@@ -1,13 +1,11 @@
 import os
-import sys
 import discord
 from discord.ext import commands
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from utils import should_skip
+IS_LOCAL = os.getenv("NODE_ENV") != "production"
 
-# channel_id -> sticky text
-STICKIES: dict[int, str] = {
+# All sticky channels with their text
+_ALL_STICKIES: dict[int, str] = {
     1504427658682044427: (
         "# ♡・νσυchιng <:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464>\n\n"
         "<a:1whitesparkles:1504268129533165720>  <a:pinkpointingarrow:1499458586760314881>  do /vouch and use my bot !\n\n"
@@ -21,6 +19,14 @@ STICKIES: dict[int, str] = {
         "<a:pinkpointingarrow:1499458586760314881> *you* can type *!ask* before, or after your question to ping staff!"
     ),
 }
+
+# When running locally alongside the published production bot, only handle the
+# channel that was added after the last publish to avoid duplicate sticky bumps.
+# Production handles the other two channels with its own code.
+_NEW_CHANNEL = 1516174858210250835
+STICKIES: dict[int, str] = (
+    {_NEW_CHANNEL: _ALL_STICKIES[_NEW_CHANNEL]} if IS_LOCAL else _ALL_STICKIES
+)
 
 
 class Sticky(commands.Cog):
@@ -47,8 +53,7 @@ class Sticky(commands.Cog):
             return
         if message.author.id == self.bot.user.id:
             return
-        if not await should_skip(message.channel, self.bot.user.id):
-            await self._bump_sticky(message.channel)
+        await self._bump_sticky(message.channel)
 
     @commands.Cog.listener()
     async def on_interaction(self, interaction: discord.Interaction):
@@ -56,8 +61,10 @@ class Sticky(commands.Cog):
             return
         if interaction.type != discord.InteractionType.application_command:
             return
+        import asyncio
+        await asyncio.sleep(1)
         channel = self.bot.get_channel(interaction.channel_id)
-        if channel and not await should_skip(channel, self.bot.user.id):
+        if channel:
             await self._bump_sticky(channel)
 
 
