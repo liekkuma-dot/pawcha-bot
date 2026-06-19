@@ -5,6 +5,10 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+# When running locally alongside the published production bot, let production
+# own all queue logic (command, buttons, data file, auto-ban).
+IS_LOCAL = os.getenv("NODE_ENV") != "production"
+
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 # Paste your image URLs here
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
@@ -162,6 +166,8 @@ class Queue(commands.Cog):
         self.bot = bot
 
     async def cog_load(self):
+        if IS_LOCAL:
+            return
         # Re-register persistent views so buttons keep working after restarts
         self.bot.add_view(CommissionView())
         # Delay embed refresh so it doesn't compete with startup
@@ -204,6 +210,8 @@ class Queue(commands.Cog):
         payment: str,
         fastpass: bool,
     ):
+        if IS_LOCAL:
+            return
         # Respond FIRST — before any logic — so Discord never times out
         await interaction.response.send_message("adding to queue...", ephemeral=True)
 
@@ -270,6 +278,8 @@ class Queue(commands.Cog):
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         """Auto-ban anyone who leaves while they have an unfinished commission."""
+        if IS_LOCAL:
+            return
         data = load_data()
         for key, commission in data.items():
             if (
