@@ -92,60 +92,63 @@ class CommissionView(discord.ui.View):
         data = load_data()
         key = str(interaction.message.id)
 
+        # If this instance doesn't have the record, silently step aside so the
+        # other bot instance (which does have it) can respond instead.
         if key not in data:
-            await interaction.response.send_message(
-                "Commission record not found.", ephemeral=True
-            )
             return
 
         commission = data[key]
         old_status = commission["status"]
 
-        if old_status == new_status:
-            await interaction.response.send_message(
-                f"Status is already **{new_status}**.", ephemeral=True
-            )
-            return
-
-        commission["status"] = new_status
-        save_data(data)
-
-        guild = interaction.guild
-        customer = guild.get_member(commission["customer_id"])
-        order_channel = guild.get_channel(commission["order_channel_id"])
-
-        embed = build_embed(
-            customer=customer or await guild.fetch_member(commission["customer_id"]),
-            order_channel=order_channel,
-            purchased=commission["purchased"],
-            payment=commission["payment"],
-            fastpass=commission["fastpass"],
-            status=new_status,
-        )
-
-        # Disable only the button that was just pressed
-        button.disabled = True
-
-        await interaction.message.edit(embed=embed, view=self)
-        await interaction.response.send_message(
-            f"Status updated to **{new_status}**.", ephemeral=True
-        )
-
-        # DM the customer
         try:
-            target = customer or await guild.fetch_member(commission["customer_id"])
-            status_messages = {
-                "not started": "your order is pending in /pawcha! please be patient and do not rush ♡.",
-                "processing":  "your order is being worked on in /pawcha! make sure to stay in touch to get updates on your order.",
-                "finished":    "your order in /pawcha is completed! check your ticket if you haven't already to see finished product ♡.",
-            }
-            dm_embed = discord.Embed(
-                description=status_messages[new_status],
-                color=0xFBEEF5,
+            if old_status == new_status:
+                await interaction.response.send_message(
+                    f"Status is already **{new_status}**.", ephemeral=True
+                )
+                return
+
+            commission["status"] = new_status
+            save_data(data)
+
+            guild = interaction.guild
+            customer = guild.get_member(commission["customer_id"])
+            order_channel = guild.get_channel(commission["order_channel_id"])
+
+            embed = build_embed(
+                customer=customer or await guild.fetch_member(commission["customer_id"]),
+                order_channel=order_channel,
+                purchased=commission["purchased"],
+                payment=commission["payment"],
+                fastpass=commission["fastpass"],
+                status=new_status,
             )
-            await target.send(embed=dm_embed)
-        except discord.Forbidden:
-            pass  # User has DMs closed
+
+            # Disable only the button that was just pressed
+            button.disabled = True
+
+            await interaction.message.edit(embed=embed, view=self)
+            await interaction.response.send_message(
+                f"Status updated to **{new_status}**.", ephemeral=True
+            )
+
+            # DM the customer
+            try:
+                target = customer or await guild.fetch_member(commission["customer_id"])
+                status_messages = {
+                    "not started": "your order is pending in /pawcha! please be patient and do not rush ♡.",
+                    "processing":  "your order is being worked on in /pawcha! make sure to stay in touch to get updates on your order.",
+                    "finished":    "your order in /pawcha is completed! check your ticket if you haven't already to see finished product ♡.",
+                }
+                dm_embed = discord.Embed(
+                    description=status_messages[new_status],
+                    color=0xFBEEF5,
+                )
+                await target.send(embed=dm_embed)
+            except discord.Forbidden:
+                pass  # User has DMs closed
+
+        except discord.InteractionResponded:
+            pass  # Other instance already handled this interaction
 
     @discord.ui.button(label="pending..", style=discord.ButtonStyle.secondary, custom_id="commission:not_started")
     async def btn_not_started(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -166,11 +169,12 @@ class Queue(commands.Cog):
         self.bot = bot
 
     async def cog_load(self):
+        # Both local and production register the view so whichever instance
+        # has the commission record in its data file can handle the button.
+        self.bot.add_view(CommissionView())
         if IS_LOCAL:
             return
-        # Re-register persistent views so buttons keep working after restarts
-        self.bot.add_view(CommissionView())
-        # Delay embed refresh so it doesn't compete with startup
+        # Only production refreshes existing embeds (avoids double-edit)
         asyncio.ensure_future(self._refresh_existing_embeds())
 
     async def _refresh_existing_embeds(self):
