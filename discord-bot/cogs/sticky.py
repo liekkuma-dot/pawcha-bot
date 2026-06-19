@@ -1,4 +1,5 @@
 import os
+import json
 import discord
 from discord.ext import commands
 
@@ -24,12 +25,27 @@ _ALL_STICKIES: dict[int, str] = {
 # This prevents doubles when both instances are running simultaneously.
 STICKIES: dict[int, str] = {} if IS_LOCAL else _ALL_STICKIES
 
+_STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "sticky_state.json")
+
+
+def _load_ids() -> dict[int, int]:
+    try:
+        with open(_STATE_FILE) as f:
+            return {int(k): int(v) for k, v in json.load(f).items()}
+    except (FileNotFoundError, json.JSONDecodeError, ValueError):
+        return {}
+
+
+def _save_ids(ids: dict[int, int]) -> None:
+    with open(_STATE_FILE, "w") as f:
+        json.dump({str(k): v for k, v in ids.items()}, f)
+
 
 class Sticky(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # channel_id -> last sticky message id
-        self._sticky_ids: dict[int, int] = {}
+        # channel_id -> last sticky message id (persisted across restarts)
+        self._sticky_ids: dict[int, int] = _load_ids()
 
     async def _bump_sticky(self, channel: discord.TextChannel):
         text = STICKIES[channel.id]
@@ -42,6 +58,7 @@ class Sticky(commands.Cog):
                 pass
         new_sticky = await channel.send(text)
         self._sticky_ids[channel.id] = new_sticky.id
+        _save_ids(self._sticky_ids)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
