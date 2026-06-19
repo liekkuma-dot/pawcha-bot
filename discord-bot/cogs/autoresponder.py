@@ -2,7 +2,8 @@ import os
 import discord
 from discord.ext import commands
 
-FONTS_IMAGE = os.path.join(os.path.dirname(__file__), "..", "data", "fonts.png")
+FONTS_IMAGE   = os.path.join(os.path.dirname(__file__), "..", "data", "fonts.png")
+DIVIDER_IMAGE = os.path.join(os.path.dirname(__file__), "..", "data", "divider.png")
 
 ASK_ROLE_ID = 1516457635375743107
 
@@ -20,6 +21,13 @@ class Autoresponder(commands.Cog):
 
         if content.lower() == ".fonts":
             await message.channel.send(file=discord.File(FONTS_IMAGE))
+
+        if content.lower() == ".divider":
+            try:
+                await message.delete()
+            except (discord.Forbidden, discord.NotFound):
+                pass
+            await message.channel.send(file=discord.File(DIVIDER_IMAGE))
 
         if content.lower().startswith("!ask"):
             await message.channel.send(
