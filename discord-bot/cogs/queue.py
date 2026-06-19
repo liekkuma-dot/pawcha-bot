@@ -67,10 +67,18 @@ def build_embed(
 
 # ── STATUS BUTTONS VIEW ───────────────────────────────────────────────────────
 class CommissionView(discord.ui.View):
-    def __init__(self, lock_pending: bool = False):
+    def __init__(self, status: str = "not started"):
         super().__init__(timeout=None)
-        if lock_pending:
-            self.btn_not_started.disabled = True
+        self._apply_status(status)
+
+    def _apply_status(self, status: str):
+        """Disable buttons that are no longer reachable from the current status."""
+        # pending is always disabled — a new commission starts there automatically
+        self.btn_not_started.disabled = True
+        if status in ("processing", "finished"):
+            self.btn_processing.disabled = True
+        if status == "finished":
+            self.btn_finished.disabled = True
 
     ALLOWED_USER_ID = 1464092636137783491
     ALLOWED_ROLE_ID = 1512519209849065524
@@ -123,8 +131,8 @@ class CommissionView(discord.ui.View):
                 status=new_status,
             )
 
-            # Disable only the button that was just pressed
-            button.disabled = True
+            # Disable buttons based on new status
+            self._apply_status(new_status)
 
             await interaction.message.edit(embed=embed, view=self)
             await interaction.response.send_message(
@@ -192,7 +200,7 @@ class Queue(commands.Cog):
                 if not channel:
                     continue
                 msg = await channel.fetch_message(int(msg_id))
-                await msg.edit(view=CommissionView())
+                await msg.edit(view=CommissionView(status=commission.get("status", "not started")))
                 await asyncio.sleep(1)  # Avoid rate limits between edits
             except Exception:
                 pass
@@ -240,7 +248,7 @@ class Queue(commands.Cog):
             fastpass=fastpass,
             status="not started",
         )
-        view = CommissionView(lock_pending=True)
+        view = CommissionView(status="not started")
         msg = await target_channel.send(embed=embed, view=view)
 
         # Save to data store
