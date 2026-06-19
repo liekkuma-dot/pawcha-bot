@@ -1,5 +1,10 @@
+import os
+import sys
 import discord
 from discord.ext import commands
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from utils import should_skip
 
 # channel_id -> sticky text
 STICKIES: dict[int, str] = {
@@ -42,7 +47,8 @@ class Sticky(commands.Cog):
             return
         if message.author.id == self.bot.user.id:
             return
-        await self._bump_sticky(message.channel)
+        if not await should_skip(message.channel, self.bot.user.id):
+            await self._bump_sticky(message.channel)
 
     @commands.Cog.listener()
     async def on_interaction(self, interaction: discord.Interaction):
@@ -50,11 +56,8 @@ class Sticky(commands.Cog):
             return
         if interaction.type != discord.InteractionType.application_command:
             return
-        # Wait briefly so the command response appears before the sticky
-        import asyncio
-        await asyncio.sleep(1)
         channel = self.bot.get_channel(interaction.channel_id)
-        if channel:
+        if channel and not await should_skip(channel, self.bot.user.id):
             await self._bump_sticky(channel)
 
 

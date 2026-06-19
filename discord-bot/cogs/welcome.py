@@ -1,6 +1,11 @@
+import os
+import sys
 import discord
 from discord.ext import commands
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from utils import should_skip
 
 WELCOME_CHANNEL_ID  = 1515161264681124001
 BOOST_CHANNEL_ID    = 1504262441528197200
@@ -47,7 +52,8 @@ class Welcome(commands.Cog):
         embed.set_thumbnail(url=THUMBNAIL_URL)
         embed.set_image(url=BANNER_URL)
 
-        await channel.send(embed=embed)
+        if not await should_skip(channel, self.bot.user.id):
+            await channel.send(embed=embed)
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
@@ -71,13 +77,14 @@ class Welcome(commands.Cog):
             embed = discord.Embed(description=description, color=0xFBEEF5)
             embed.set_thumbnail(url=THUMBNAIL_URL)
             embed.set_image(url=BANNER_URL)
-            await channel.send(embed=embed)
+            if not await should_skip(channel, self.bot.user.id):
+                await channel.send(embed=embed)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         # Send goodbye message to welcome channel
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
-        if welcome_channel is not None:
+        if welcome_channel is not None and not await should_skip(welcome_channel, self.bot.user.id):
             await welcome_channel.send(
                 f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
             )

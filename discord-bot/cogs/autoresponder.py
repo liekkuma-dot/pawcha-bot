@@ -1,6 +1,10 @@
 import os
+import sys
 import discord
 from discord.ext import commands
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from utils import should_skip
 
 FONTS_IMAGE   = os.path.join(os.path.dirname(__file__), "..", "data", "fonts.png")
 DIVIDER_IMAGE = os.path.join(os.path.dirname(__file__), "..", "data", "divider.png")
@@ -20,19 +24,22 @@ class Autoresponder(commands.Cog):
         content = message.content.strip()
 
         if content.lower() == ".fonts":
-            await message.channel.send(file=discord.File(FONTS_IMAGE))
+            if not await should_skip(message.channel, self.bot.user.id):
+                await message.channel.send(file=discord.File(FONTS_IMAGE))
 
         if content.lower() == ".divider":
-            try:
-                await message.delete()
-            except (discord.Forbidden, discord.NotFound):
-                pass
-            await message.channel.send(file=discord.File(DIVIDER_IMAGE))
+            if not await should_skip(message.channel, self.bot.user.id):
+                try:
+                    await message.delete()
+                except (discord.Forbidden, discord.NotFound):
+                    pass
+                await message.channel.send(file=discord.File(DIVIDER_IMAGE))
 
         if content.lower().startswith("!ask"):
-            await message.channel.send(
-                f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
-            )
+            if not await should_skip(message.channel, self.bot.user.id):
+                await message.channel.send(
+                    f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
+                )
 
 
 async def setup(bot: commands.Bot):
