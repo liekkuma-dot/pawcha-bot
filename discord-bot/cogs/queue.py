@@ -36,8 +36,8 @@ def save_data(data: dict):
 
 # ── EMBED BUILDER ─────────────────────────────────────────────────────────────
 def build_embed(
-    customer: discord.Member,
-    order_channel: discord.TextChannel,
+    customer: discord.Member | None,
+    order_channel_display: str,
     purchased: str,
     payment: str,
     fastpass: bool,
@@ -47,13 +47,15 @@ def build_embed(
 
     embed = discord.Embed(color=color)
 
+    customer_display = customer.mention if customer else "*(unknown)*"
+
     embed.description = (
         "⠀ ⠀ ⠀ ⠀ ⠀<:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464> <a:1whitesparkles:1504268129533165720>  qυeυe ੭﹕﹒\n"
         "\n"
         "⠀ ⠀   ⠀  ⠀ ︶ ⏝ ︶ <:credstonap:1513943860915605766>  ︶ ⏝ ︶\n"
         "\n"
-        f"⠀ ⠀   ⠀  ⠀ ╰ *customer* : {customer.mention}\n"
-        f"⠀ ⠀   ⠀  ⠀ ╰ *order* : {order_channel.mention}\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *customer* : {customer_display}\n"
+        f"⠀ ⠀   ⠀  ⠀ ╰ *order* : {order_channel_display}\n"
         f"⠀ ⠀   ⠀  ⠀ ╰ *items bought* : {purchased}\n"
         f"⠀ ⠀   ⠀  ⠀ ╰ *payment method* : {payment}\n"
         f"⠀ ⠀   ⠀  ⠀ ╰ *fastpass* : {'yes' if fastpass else 'no'}"
@@ -89,59 +91,81 @@ class CommissionView(discord.ui.View):
         new_status: str,
         button: discord.ui.Button,
     ):
+        # Check if this instance has the record — if not, step aside silently
+        # so the other bot instance (which has it) can respond.
+        data = load_data()
+        key = str(interaction.message.id)
+        if key not in data:
+            return
+
+        # Defer immediately so Discord doesn't time out while we do async work.
+        # If the other instance already responded, InteractionResponded is raised here
+        # and we bail out cleanly.
+        try:
+            await interaction.response.defer(ephemeral=True)
+        except discord.InteractionResponded:
+            return
+
         is_allowed_user = interaction.user.id == self.ALLOWED_USER_ID
         is_allowed_role = any(r.id == self.ALLOWED_ROLE_ID for r in interaction.user.roles)
         if not (is_allowed_user or is_allowed_role):
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 "sorry, only owners can update the status of this order.", ephemeral=True
             )
-            return
-
-        data = load_data()
-        key = str(interaction.message.id)
-
-        # If this instance doesn't have the record, silently step aside so the
-        # other bot instance (which does have it) can respond instead.
-        if key not in data:
             return
 
         commission = data[key]
         old_status = commission["status"]
 
-        try:
-            if old_status == new_status:
-                await interaction.response.send_message(
-                    f"Status is already **{new_status}**.", ephemeral=True
-                )
-                return
-
-            commission["status"] = new_status
-            save_data(data)
-
-            guild = interaction.guild
-            customer = guild.get_member(commission["customer_id"])
-            order_channel = guild.get_channel(commission["order_channel_id"])
-
-            embed = build_embed(
-                customer=customer or await guild.fetch_member(commission["customer_id"]),
-                order_channel=order_channel,
-                purchased=commission["purchased"],
-                payment=commission["payment"],
-                fastpass=commission["fastpass"],
-                status=new_status,
+        if old_status == new_status:
+            await interaction.followup.send(
+                f"Status is already **{new_status}**.", ephemeral=True
             )
+            return
 
-            # Disable buttons based on new status
-            self._apply_status(new_status)
+        commission["status"] = new_status
+        save_data(data)
 
-            await interaction.message.edit(embed=embed, view=self)
-            await interaction.response.send_message(
-                f"Status updated to **{new_status}**.", ephemeral=True
-            )
+        guild = interaction.guild
+        customer = guild.get_member(commission["customer_id"])
+        order_channel = guild.get_channel(commission["order_channel_id"])
 
-            # DM the customer
+        # Fetch member if not cached; guard against departed members
+        if customer is None:
             try:
-                target = customer or await guild.fetch_member(commission["customer_id"])
+                customer = await guild.fetch_member(commission["customer_id"])
+            except (discord.NotFound, discord.HTTPException):
+                customer = None
+
+        # Guard against deleted order channels
+        if order_channel is None:
+            order_channel_display = "*(channel deleted)*"
+        else:
+            order_channel_display = order_channel.mention
+
+        embed = build_embed(
+            customer=customer,
+            order_channel_display=order_channel_display,
+            purchased=commission["purchased"],
+            payment=commission["payment"],
+            fastpass=commission["fastpass"],
+            status=new_status,
+        )
+
+        self._apply_status(new_status)
+
+        try:
+            await interaction.message.edit(embed=embed, view=self)
+        except discord.HTTPException:
+            pass
+
+        await interaction.followup.send(
+            f"Status updated to **{new_status}**.", ephemeral=True
+        )
+
+        # DM the customer
+        if customer is not None:
+            try:
                 status_messages = {
                     "not started": "your order is pending in /pawcha! please be patient and do not rush ♡.",
                     "processing":  "your order is being worked on in /pawcha! make sure to stay in touch to get updates on your order.",
@@ -151,12 +175,9 @@ class CommissionView(discord.ui.View):
                     description=status_messages[new_status],
                     color=0xFBEEF5,
                 )
-                await target.send(embed=dm_embed)
-            except discord.Forbidden:
-                pass  # User has DMs closed
-
-        except discord.InteractionResponded:
-            pass  # Other instance already handled this interaction
+                await customer.send(embed=dm_embed)
+            except (discord.Forbidden, discord.HTTPException):
+                pass
 
     @discord.ui.button(label="pending..", style=discord.ButtonStyle.secondary, custom_id="commission:not_started")
     async def btn_not_started(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -242,7 +263,7 @@ class Queue(commands.Cog):
 
         embed = build_embed(
             customer=customer,
-            order_channel=order,
+            order_channel_display=order.mention,
             purchased=purchased,
             payment=payment,
             fastpass=fastpass,
