@@ -91,71 +91,83 @@ class CommissionView(discord.ui.View):
         new_status: str,
         button: discord.ui.Button,
     ):
-        # Check if this instance has the record — if not, step aside silently
-        # so the other bot instance (which has it) can respond.
-        data = load_data()
-        key = str(interaction.message.id)
-        if key not in data:
-            return
+        import re
 
-        # Defer immediately so Discord doesn't time out while we do async work.
-        # If the other instance already responded, InteractionResponded is raised here
-        # and we bail out cleanly.
+        # ── Defer first — must happen within 3 s of the button click. ──────────
+        # If the other bot instance already deferred, InteractionResponded is
+        # raised here and we bail out immediately, preventing a double-response.
         try:
             await interaction.response.defer(ephemeral=True)
         except discord.InteractionResponded:
             return
 
+        # ── Permission check ────────────────────────────────────────────────────
         is_allowed_user = interaction.user.id == self.ALLOWED_USER_ID
         is_allowed_role = any(r.id == self.ALLOWED_ROLE_ID for r in interaction.user.roles)
         if not (is_allowed_user or is_allowed_role):
             await interaction.followup.send(
-                "sorry, only owners can update the status of this order.", ephemeral=True
+                "sorry, only owners can update the status of this order.",
+                ephemeral=True,
             )
             return
 
-        commission = data[key]
-        old_status = commission["status"]
+        # ── Read all commission data from the embed (no shared file needed). ───
+        # This works regardless of which bot instance created the commission or
+        # which file it was saved to.
+        embeds = interaction.message.embeds
+        if not embeds:
+            await interaction.followup.send("couldn't find the commission embed.", ephemeral=True)
+            return
 
-        if old_status == new_status:
+        desc = embeds[0].description or ""
+        footer_text = (embeds[0].footer.text or "") if embeds[0].footer else ""
+
+        # Current status lives in the footer: "status: not started"
+        current_status = footer_text.removeprefix("status: ").strip()
+
+        if current_status == new_status:
             await interaction.followup.send(
                 f"Status is already **{new_status}**.", ephemeral=True
             )
             return
 
-        commission["status"] = new_status
-        save_data(data)
+        # Parse fields out of the embed description
+        def _field(label: str) -> str:
+            m = re.search(rf"\*{label}\* : (.+)", desc)
+            return m.group(1).strip() if m else "*(unknown)*"
 
-        guild = interaction.guild
-        customer = guild.get_member(commission["customer_id"])
-        order_channel = guild.get_channel(commission["order_channel_id"])
+        order_channel_display = _field("order")
+        purchased             = _field("items bought")
+        payment               = _field("payment method")
+        fastpass_str          = _field("fastpass")
+        fastpass              = fastpass_str == "yes"
 
-        # Fetch member if not cached; guard against departed members
-        if customer is None:
-            try:
-                customer = await guild.fetch_member(commission["customer_id"])
-            except (discord.NotFound, discord.HTTPException):
-                customer = None
+        # Resolve customer member from the mention in the embed
+        customer: discord.Member | None = None
+        m = re.search(r"customer\* : <@(\d+)>", desc)
+        if m:
+            customer_id = int(m.group(1))
+            customer = interaction.guild.get_member(customer_id)
+            if customer is None:
+                try:
+                    customer = await interaction.guild.fetch_member(customer_id)
+                except (discord.NotFound, discord.HTTPException):
+                    customer = None
 
-        # Guard against deleted order channels
-        if order_channel is None:
-            order_channel_display = "*(channel deleted)*"
-        else:
-            order_channel_display = order_channel.mention
-
-        embed = build_embed(
+        # ── Build updated embed & edit the message ──────────────────────────────
+        new_embed = build_embed(
             customer=customer,
             order_channel_display=order_channel_display,
-            purchased=commission["purchased"],
-            payment=commission["payment"],
-            fastpass=commission["fastpass"],
+            purchased=purchased,
+            payment=payment,
+            fastpass=fastpass,
             status=new_status,
         )
 
         self._apply_status(new_status)
 
         try:
-            await interaction.message.edit(embed=embed, view=self)
+            await interaction.message.edit(embed=new_embed, view=self)
         except discord.HTTPException:
             pass
 
@@ -163,7 +175,14 @@ class CommissionView(discord.ui.View):
             f"Status updated to **{new_status}**.", ephemeral=True
         )
 
-        # DM the customer
+        # ── Also keep commissions.json in sync if this instance has the record ─
+        data = load_data()
+        key = str(interaction.message.id)
+        if key in data:
+            data[key]["status"] = new_status
+            save_data(data)
+
+        # ── DM the customer ─────────────────────────────────────────────────────
         if customer is not None:
             try:
                 status_messages = {
@@ -172,7 +191,7 @@ class CommissionView(discord.ui.View):
                     "finished":    "your order in /pawcha is completed! check your ticket if you haven't already to see finished product ♡.",
                 }
                 dm_embed = discord.Embed(
-                    description=status_messages[new_status],
+                    description=status_messages.get(new_status, ""),
                     color=0xFBEEF5,
                 )
                 await customer.send(embed=dm_embed)
