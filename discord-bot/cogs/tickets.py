@@ -1,6 +1,9 @@
+import os
 import discord
 from discord import app_commands
 from discord.ext import commands
+
+IS_LOCAL = os.getenv("NODE_ENV") != "production"
 
 TICKET_PANEL_CHANNEL_ID = 1504427464494022656
 TICKET_CATEGORY_ID      = 1504258287347175545
@@ -21,7 +24,6 @@ def is_staff(member: discord.Member) -> bool:
     return member.top_role.position >= min_role.position
 
 
-# ── TICKET TYPE SELECT ────────────────────────────────────────────────────────
 class TicketTypeSelect(discord.ui.Select):
     def __init__(self):
         options = [
@@ -37,7 +39,8 @@ class TicketTypeSelect(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction):
-        # Defer immediately so Discord doesn't time out
+        if IS_LOCAL:
+            return
         await interaction.response.defer(ephemeral=True)
 
         ticket_type = self.values[0]
@@ -45,7 +48,6 @@ class TicketTypeSelect(discord.ui.Select):
         member = interaction.user
         category = guild.get_channel(TICKET_CATEGORY_ID)
 
-        # Check if they already have an open ticket
         safe_name = member.name.lower().replace(" ", "-")
         existing = discord.utils.get(
             guild.text_channels,
@@ -58,7 +60,6 @@ class TicketTypeSelect(discord.ui.Select):
             )
             return
 
-        # Set permissions: private to the member + any role at/above TICKET_MIN_ROLE_ID
         overwrites = {
             guild.default_role: discord.PermissionOverwrite(view_channel=False),
             member: discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True),
@@ -106,7 +107,6 @@ class TicketTypeView(discord.ui.View):
         self.add_item(TicketTypeSelect())
 
 
-# ── OPEN TICKET BUTTON ────────────────────────────────────────────────────────
 class TicketPanelView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -118,6 +118,8 @@ class TicketPanelView(discord.ui.View):
         custom_id="open_ticket_btn",
     )
     async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if IS_LOCAL:
+            return
         await interaction.response.send_message(
             "what type of ticket would you like to open?",
             view=TicketTypeView(),
@@ -125,7 +127,6 @@ class TicketPanelView(discord.ui.View):
         )
 
 
-# ── CLOSE TICKET BUTTON ───────────────────────────────────────────────────────
 class CloseTicketView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -137,8 +138,9 @@ class CloseTicketView(discord.ui.View):
         custom_id="close_ticket_btn",
     )
     async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if IS_LOCAL:
+            return
         if not is_staff(interaction.user):
-            # Allow the ticket owner (channel name check) to close too
             safe_name = interaction.user.name.lower().replace(" ", "-")
             if interaction.channel.name != f"ticket-{safe_name}":
                 await interaction.response.send_message(
@@ -150,15 +152,17 @@ class CloseTicketView(discord.ui.View):
         await interaction.channel.delete()
 
 
-# ── COG ───────────────────────────────────────────────────────────────────────
 class Tickets(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        bot.add_view(TicketPanelView())
-        bot.add_view(CloseTicketView())
+        if not IS_LOCAL:
+            bot.add_view(TicketPanelView())
+            bot.add_view(CloseTicketView())
 
     @app_commands.command(name="ticket-panel", description="Post the ticket panel in the ticket channel.")
     async def ticket_panel(self, interaction: discord.Interaction):
+        if IS_LOCAL:
+            return
         await interaction.response.defer(ephemeral=True)
 
         if not is_staff(interaction.user):
