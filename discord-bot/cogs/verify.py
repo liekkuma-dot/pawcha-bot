@@ -3,7 +3,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("NODE_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 VERIFY_CHANNEL_ID = 1515174832667623475
 VERIFY_ROLE_ID    = 1504421528970854522

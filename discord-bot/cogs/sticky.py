@@ -2,7 +2,7 @@ import os
 import discord
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("NODE_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 # All sticky channels with their text
 _ALL_STICKIES: dict[int, str] = {
@@ -20,13 +20,9 @@ _ALL_STICKIES: dict[int, str] = {
     ),
 }
 
-# When running locally alongside the published production bot, only handle the
-# channel that was added after the last publish to avoid duplicate sticky bumps.
-# Production handles the other two channels with its own code.
-_NEW_CHANNEL = 1516174858210250835
-STICKIES: dict[int, str] = (
-    {_NEW_CHANNEL: _ALL_STICKIES[_NEW_CHANNEL]} if IS_LOCAL else _ALL_STICKIES
-)
+# Local dev instance never bumps stickies — production owns all sticky channels.
+# This prevents doubles when both instances are running simultaneously.
+STICKIES: dict[int, str] = {} if IS_LOCAL else _ALL_STICKIES
 
 
 class Sticky(commands.Cog):

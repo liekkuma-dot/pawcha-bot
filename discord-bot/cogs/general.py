@@ -4,7 +4,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("NODE_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 
 class General(commands.Cog):

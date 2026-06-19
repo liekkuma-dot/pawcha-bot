@@ -9,8 +9,8 @@ ASK_ROLE_ID = 1516457635375743107
 
 # When running alongside the published production bot (which handles .fonts),
 # only handle commands that were added after the last publish.
-# NODE_ENV=production is set on the production VM; the local dev instance has no NODE_ENV.
-IS_LOCAL = os.getenv("NODE_ENV") != "production"
+# BOT_ENV=production is exported by start.sh on the production VM; local dev has no BOT_ENV.
+IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 
 class Autoresponder(commands.Cog):

@@ -7,7 +7,7 @@ from discord.ext import commands
 
 # When running locally alongside the published production bot, let production
 # own all queue logic (command, buttons, data file, auto-ban).
-IS_LOCAL = os.getenv("NODE_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 # ── CONFIG ────────────────────────────────────────────────────────────────────
 # Paste your image URLs here

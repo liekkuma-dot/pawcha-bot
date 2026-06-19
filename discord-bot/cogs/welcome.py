@@ -13,7 +13,7 @@ BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514
 
 # Production handles welcome/goodbye/boost. When running locally alongside
 # production, stay silent on these events to avoid duplicates.
-IS_LOCAL = os.getenv("NODE_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 
 class Welcome(commands.Cog):
