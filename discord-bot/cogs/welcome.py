@@ -1,3 +1,5 @@
+import asyncio
+import datetime as dt
 import os
 import discord
 from discord.ext import commands
@@ -22,6 +24,22 @@ class Welcome(commands.Cog):
         # maps member_id -> datetime they joined (UTC)
         self._join_times: dict[int, datetime] = {}
 
+    async def _already_sent(self, channel: discord.TextChannel, mention: str, window_secs: int = 5) -> bool:
+        """Return True if this bot already sent a message mentioning *mention* in the last *window_secs* seconds."""
+        cutoff = discord.utils.utcnow() - dt.timedelta(seconds=window_secs)
+        async for msg in channel.history(limit=8):
+            if msg.created_at < cutoff:
+                break
+            if msg.author.id != self.bot.user.id:
+                continue
+            # Check plain content and embed descriptions
+            if mention in msg.content:
+                return True
+            for embed in msg.embeds:
+                if embed.description and mention in embed.description:
+                    return True
+        return False
+
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         self._join_times[member.id] = datetime.now(timezone.utc)
@@ -31,6 +49,11 @@ class Welcome(commands.Cog):
 
         channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if channel is None:
+            return
+
+        # Small stagger then check — prevents doubles when both instances fire
+        await asyncio.sleep(0.4)
+        if await self._already_sent(channel, member.mention):
             return
 
         description = (
@@ -62,6 +85,11 @@ class Welcome(commands.Cog):
             channel = after.guild.get_channel(BOOST_CHANNEL_ID)
             if channel is None:
                 return
+
+            await asyncio.sleep(0.4)
+            if await self._already_sent(channel, after.mention):
+                return
+
             description = (
                 f"# ty for boosting {after.mention}\n"
                 "<:div1credstoawh:1513983566453936300> <:div2credstoawh:1513983629850841260> "
@@ -88,9 +116,11 @@ class Welcome(commands.Cog):
 
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if welcome_channel is not None:
-            await welcome_channel.send(
-                f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
-            )
+            await asyncio.sleep(0.4)
+            if not await self._already_sent(welcome_channel, member.mention):
+                await welcome_channel.send(
+                    f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
+                )
 
         if join_time is None:
             return
