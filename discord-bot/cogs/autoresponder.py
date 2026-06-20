@@ -1,3 +1,5 @@
+import asyncio
+import datetime
 import os
 import discord
 from discord.ext import commands
@@ -7,40 +9,48 @@ DIVIDER_IMAGE = os.path.join(os.path.dirname(__file__), "..", "data", "divider.p
 
 ASK_ROLE_ID = 1516457635375743107
 
-# When running alongside the published production bot (which handles .fonts),
-# only handle commands that were added after the last publish.
-# BOT_ENV=production is exported by start.sh on the production VM; local dev has no BOT_ENV.
-IS_LOCAL = os.getenv("BOT_ENV") != "production"
-
 
 class Autoresponder(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+
+    async def _already_responded(self, channel: discord.TextChannel, window_secs: int = 4) -> bool:
+        """True if this bot sent a message (or attachment) in the last *window_secs* seconds."""
+        cutoff = discord.utils.utcnow() - datetime.timedelta(seconds=window_secs)
+        async for msg in channel.history(limit=5):
+            if msg.created_at < cutoff:
+                break
+            if msg.author.id == self.bot.user.id:
+                return True
+        return False
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
         if message.author.bot:
             return
 
-        content = message.content.strip()
+        content = message.content.strip().lower()
 
-        # .fonts — production already handles this; only respond when running alone
-        if content.lower() == ".fonts" and not IS_LOCAL:
-            await message.channel.send(file=discord.File(FONTS_IMAGE))
+        if content == ".fonts":
+            await asyncio.sleep(0.3)
+            if not await self._already_responded(message.channel):
+                await message.channel.send(file=discord.File(FONTS_IMAGE))
 
-        # .divider — added after publish, only local handles it
-        if content.lower() == ".divider" and IS_LOCAL:
-            try:
-                await message.delete()
-            except (discord.Forbidden, discord.NotFound):
-                pass
-            await message.channel.send(file=discord.File(DIVIDER_IMAGE))
+        elif content == ".divider":
+            await asyncio.sleep(0.3)
+            if not await self._already_responded(message.channel):
+                try:
+                    await message.delete()
+                except (discord.Forbidden, discord.NotFound):
+                    pass
+                await message.channel.send(file=discord.File(DIVIDER_IMAGE))
 
-        # !ask — added after publish, only local handles it
-        if content.lower().startswith("!ask") and IS_LOCAL:
-            await message.channel.send(
-                f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
-            )
+        elif content.startswith("!ask"):
+            await asyncio.sleep(0.3)
+            if not await self._already_responded(message.channel):
+                await message.channel.send(
+                    f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
+                )
 
 
 async def setup(bot: commands.Bot):

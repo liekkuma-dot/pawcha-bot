@@ -8,12 +8,6 @@ from datetime import datetime, timezone
 
 load_dotenv()
 
-# Hard stop if not running in production — prevents a local/dev instance from
-# connecting to Discord alongside the production bot and causing duplicates.
-if os.getenv("BOT_ENV") != "production":
-    print("BOT_ENV is not 'production' — refusing to start. Set BOT_ENV=production to run.")
-    raise SystemExit(0)
-
 
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self):
