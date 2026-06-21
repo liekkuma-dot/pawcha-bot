@@ -1,6 +1,6 @@
 import asyncio
 import datetime as dt
-import os
+import random
 import discord
 from discord.ext import commands
 from datetime import datetime, timezone
@@ -13,27 +13,19 @@ QUICKLEAVE_MINUTES  = 30
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
 BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803120956244119/Untitled12_20260609134318.png?ex=6a2cb1d7&is=6a2b6057&hm=1817904b94c4d365c41a77cd7800e345a7f1cab1b7c902e76a2a7eec77437996&"
 
-# Production handles welcome/goodbye/boost. When running locally alongside
-# production, stay silent on these events to avoid duplicates.
-IS_LOCAL = os.getenv("BOT_ENV") != "production"
-
 
 class Welcome(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # maps member_id -> datetime they joined (UTC)
         self._join_times: dict[int, datetime] = {}
 
-    async def _already_sent(self, channel: discord.TextChannel, mention: str, window_secs: int = 5) -> bool:
-        """Return True if this bot already sent a message mentioning *mention* in the last *window_secs* seconds."""
+    async def _already_sent(self, channel: discord.TextChannel, mention: str, window_secs: int = 8) -> bool:
+        """True if this bot already posted a message containing *mention* in the last *window_secs* seconds."""
         cutoff = discord.utils.utcnow() - dt.timedelta(seconds=window_secs)
-        async for msg in channel.history(limit=8):
+        async for msg in channel.history(limit=10):
             if msg.created_at < cutoff:
                 break
-            if msg.author.id != self.bot.user.id:
-                continue
-            # Check plain content and embed descriptions
-            if mention in msg.content:
+            if msg.author.bot and mention in (msg.content or ""):
                 return True
             for embed in msg.embeds:
                 if embed.description and mention in embed.description:
@@ -44,15 +36,11 @@ class Welcome(commands.Cog):
     async def on_member_join(self, member: discord.Member):
         self._join_times[member.id] = datetime.now(timezone.utc)
 
-        if IS_LOCAL:
-            return
-
         channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if channel is None:
             return
 
-        # Small stagger then check — prevents doubles when both instances fire
-        await asyncio.sleep(0.4)
+        await asyncio.sleep(random.uniform(0.3, 0.9))
         if await self._already_sent(channel, member.mention):
             return
 
@@ -78,15 +66,12 @@ class Welcome(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
-        if IS_LOCAL:
-            return
-
         if before.premium_since is None and after.premium_since is not None:
             channel = after.guild.get_channel(BOOST_CHANNEL_ID)
             if channel is None:
                 return
 
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(random.uniform(0.3, 0.9))
             if await self._already_sent(channel, after.mention):
                 return
 
@@ -111,12 +96,9 @@ class Welcome(commands.Cog):
     async def on_member_remove(self, member: discord.Member):
         join_time = self._join_times.pop(member.id, None)
 
-        if IS_LOCAL:
-            return
-
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if welcome_channel is not None:
-            await asyncio.sleep(0.4)
+            await asyncio.sleep(random.uniform(0.3, 0.9))
             if not await self._already_sent(welcome_channel, member.mention):
                 await welcome_channel.send(
                     f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"

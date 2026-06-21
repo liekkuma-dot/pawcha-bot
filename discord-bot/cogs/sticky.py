@@ -127,6 +127,9 @@ class Sticky(commands.Cog):
             return
         if interaction.type != discord.InteractionType.application_command:
             return
+        # /verify sends an ephemeral reply — no need to re-post the sticky
+        if hasattr(interaction, "command") and interaction.command and interaction.command.name == "verify":
+            return
         await asyncio.sleep(1)
         channel = self.bot.get_channel(interaction.channel_id)
         if channel:
