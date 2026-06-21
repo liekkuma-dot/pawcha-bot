@@ -6,10 +6,8 @@ import random
 import discord
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("BOT_ENV") != "production"
-
 # All sticky channels with their text
-_ALL_STICKIES: dict[int, str] = {
+STICKIES: dict[int, str] = {
     1504427658682044427: (
         "# ♡・νσυchιng <:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464>\n\n"
         "<a:1whitesparkles:1504268129533165720>  <a:pinkpointingarrow:1499458586760314881>  do /vouch and use my bot !\n\n"
@@ -24,10 +22,16 @@ _ALL_STICKIES: dict[int, str] = {
     ),
 }
 
-# Local dev instance never bumps stickies — production owns all sticky channels.
-STICKIES: dict[int, str] = {} if IS_LOCAL else _ALL_STICKIES
+# Local bot acts faster so it always beats production's 1 s delay,
+# making production's dedup check see the already-posted sticky and skip.
+_IS_LOCAL = os.getenv("BOT_ENV") != "production"
+_BUMP_DELAY = (0.1, 0.3) if _IS_LOCAL else (0.2, 0.8)
 
 _STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "sticky_state.json")
+
+# Verify channel — never re-post sticky after slash commands here;
+# the /verify response itself is the point of the sticky.
+_VERIFY_CHANNEL_ID = 1515174832667623475
 
 
 def _load_ids() -> dict[int, int]:
@@ -48,35 +52,27 @@ class Sticky(commands.Cog):
         self.bot = bot
         self._sticky_ids: dict[int, int] = _load_ids()
         print(
-            f"[sticky] IS_LOCAL={IS_LOCAL}  BOT_ENV={os.getenv('BOT_ENV')!r}  "
+            f"[sticky] IS_LOCAL={_IS_LOCAL}  BOT_ENV={os.getenv('BOT_ENV')!r}  "
             f"active channels={list(STICKIES.keys())}"
         )
 
     async def _cleanup_duplicates(self):
-        """Delete extra sticky messages left by previous runs in ALL channels.
-
-        Both local and production run this on startup so that even when
-        production can't be redeployed, the local instance cleans up any
-        accumulated duplicates every time it (re)starts.
-        """
+        """Delete extra sticky messages left by previous runs."""
         await self.bot.wait_until_ready()
-        for channel_id, expected_text in _ALL_STICKIES.items():
+        for channel_id, expected_text in STICKIES.items():
             channel = self.bot.get_channel(channel_id)
             if channel is None:
                 continue
-            # Find all bot messages whose content matches the sticky text
             matches: list[discord.Message] = []
             async for msg in channel.history(limit=30):
                 if msg.author.id == self.bot.user.id and msg.content == expected_text:
-                    matches.append(msg)  # newest first
-            # Keep the most recent; delete the rest
+                    matches.append(msg)
             for extra in matches[1:]:
                 try:
                     await extra.delete()
                     print(f"[sticky] deleted duplicate in #{channel.name}: {extra.id}")
                 except (discord.NotFound, discord.Forbidden):
                     pass
-            # Record the surviving message so _bump_sticky can delete it next time
             if matches:
                 self._sticky_ids[channel_id] = matches[0].id
                 _save_ids(self._sticky_ids)
@@ -88,7 +84,6 @@ class Sticky(commands.Cog):
     async def _bump_sticky(self, channel: discord.TextChannel):
         text = STICKIES[channel.id]
 
-        # Delete the previously tracked sticky
         old_id = self._sticky_ids.get(channel.id)
         if old_id:
             try:
@@ -97,13 +92,12 @@ class Sticky(commands.Cog):
             except (discord.NotFound, discord.Forbidden):
                 pass
 
-        # Race-condition guard: stagger slightly then check if another instance
-        # already posted a sticky in the last 3 seconds, and if so back off.
-        await asyncio.sleep(random.uniform(0.2, 0.8))
-        cutoff = discord.utils.utcnow() - datetime.timedelta(seconds=3)
+        # Staggered check — faster instance posts; slower one sees it and skips.
+        await asyncio.sleep(random.uniform(*_BUMP_DELAY))
+        cutoff = discord.utils.utcnow() - datetime.timedelta(seconds=5)
         async for msg in channel.history(limit=5):
             if msg.author.id == self.bot.user.id and msg.created_at > cutoff:
-                print(f"[sticky] skipping #{channel.name} — other instance already posted {msg.id}")
+                print(f"[sticky] skipping #{channel.name} — already posted {msg.id}")
                 self._sticky_ids[channel.id] = msg.id
                 _save_ids(self._sticky_ids)
                 return
@@ -127,10 +121,20 @@ class Sticky(commands.Cog):
             return
         if interaction.type != discord.InteractionType.application_command:
             return
-        # /verify sends an ephemeral reply — no need to re-post the sticky
-        if hasattr(interaction, "command") and interaction.command and interaction.command.name == "verify":
+        # Never bump the sticky in the verify channel after a slash command —
+        # the verify response is exactly what the sticky points users to do.
+        if interaction.channel_id == _VERIFY_CHANNEL_ID:
             return
-        await asyncio.sleep(1)
+        # Check by raw data so it works before the command router resolves it.
+        cmd_name = (interaction.data or {}).get("name", "")
+        if cmd_name == "verify":
+            return
+        # Local bot acts quickly; production's 1 s sleep means it always
+        # checks history after local has already posted and skips.
+        if _IS_LOCAL:
+            await asyncio.sleep(0.2)
+        else:
+            await asyncio.sleep(1)
         channel = self.bot.get_channel(interaction.channel_id)
         if channel:
             await self._bump_sticky(channel)
