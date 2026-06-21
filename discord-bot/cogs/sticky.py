@@ -115,7 +115,13 @@ class Sticky(commands.Cog):
             return
         if message.channel.id not in STICKIES:
             return
+        # Never bump the verify channel sticky — it's managed on startup only.
+        if message.channel.id == _VERIFY_CHANNEL_ID:
+            return
         if message.author.id == self.bot.user.id:
+            return
+        # Skip interaction responses (e.g. /verify confirmation message).
+        if message.interaction is not None:
             return
         await self._bump_sticky(message.channel)
 

@@ -1,9 +1,12 @@
+import os
 import discord
 from discord import app_commands
 from discord.ext import commands
 
 VERIFY_CHANNEL_ID = 1515174832667623475
 VERIFY_ROLE_ID    = 1504421528970854522
+
+_IS_LOCAL = os.getenv("BOT_ENV") != "production"
 
 VERIFY_TEXT = (
     "⠀ ⠀ ⠀ ⠀ ⠀<:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464>"
@@ -19,6 +22,8 @@ class Verify(commands.Cog):
 
     @app_commands.command(name="verify", description="Verify yourself to access the server.")
     async def verify(self, interaction: discord.Interaction):
+        if not _IS_LOCAL:
+            return
         if interaction.channel_id != VERIFY_CHANNEL_ID:
             await interaction.response.send_message(
                 "please use this command in the verify channel.", ephemeral=True
