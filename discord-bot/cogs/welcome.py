@@ -1,7 +1,6 @@
 import asyncio
 import datetime as dt
 import os
-import random
 import discord
 from discord.ext import commands
 from datetime import datetime, timezone
@@ -14,39 +13,38 @@ QUICKLEAVE_MINUTES  = 30
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
 BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803120956244119/Untitled12_20260609134318.png?ex=6a2cb1d7&is=6a2b6057&hm=1817904b94c4d365c41a77cd7800e345a7f1cab1b7c902e76a2a7eec77437996&"
 
-# Local bot defers to production by waiting longer before checking history.
+# Only the instance without BOT_ENV (the local workspace bot) handles events.
+# Production sets BOT_ENV=production via start.sh and stays completely silent.
 _IS_LOCAL = os.getenv("BOT_ENV") != "production"
-_DELAY = (0.9, 1.5) if _IS_LOCAL else (0.1, 0.4)
 
 
 class Welcome(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._join_times: dict[int, datetime] = {}
+        # In-process dedup: tracks member IDs already handled within 10 s
+        self._sent_join: dict[int, datetime] = {}
+        self._sent_leave: dict[int, datetime] = {}
+        self._sent_boost: dict[int, datetime] = {}
 
-    async def _already_sent(self, channel: discord.TextChannel, mention: str, window_secs: int = 8) -> bool:
-        """True if a bot message mentioning *mention* was sent in the last *window_secs* seconds."""
-        cutoff = discord.utils.utcnow() - dt.timedelta(seconds=window_secs)
-        async for msg in channel.history(limit=10):
-            if msg.created_at < cutoff:
-                break
-            if msg.author.bot and mention in (msg.content or ""):
-                return True
-            for embed in msg.embeds:
-                if embed.description and mention in embed.description:
-                    return True
-        return False
+    def _recent(self, store: dict[int, datetime], member_id: int, window: int = 10) -> bool:
+        """Return True if this member_id was handled within *window* seconds."""
+        last = store.get(member_id)
+        if last is None:
+            return False
+        return (datetime.now(timezone.utc) - last).total_seconds() < window
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         self._join_times[member.id] = datetime.now(timezone.utc)
+        if not _IS_LOCAL:
+            return
+        if self._recent(self._sent_join, member.id):
+            return
+        self._sent_join[member.id] = datetime.now(timezone.utc)
 
         channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if channel is None:
-            return
-
-        await asyncio.sleep(random.uniform(*_DELAY))
-        if await self._already_sent(channel, member.mention):
             return
 
         description = (
@@ -71,13 +69,15 @@ class Welcome(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_update(self, before: discord.Member, after: discord.Member):
+        if not _IS_LOCAL:
+            return
         if before.premium_since is None and after.premium_since is not None:
+            if self._recent(self._sent_boost, after.id):
+                return
+            self._sent_boost[after.id] = datetime.now(timezone.utc)
+
             channel = after.guild.get_channel(BOOST_CHANNEL_ID)
             if channel is None:
-                return
-
-            await asyncio.sleep(random.uniform(*_DELAY))
-            if await self._already_sent(channel, after.mention):
                 return
 
             description = (
@@ -100,18 +100,20 @@ class Welcome(commands.Cog):
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
         join_time = self._join_times.pop(member.id, None)
+        if not _IS_LOCAL:
+            return
+        if self._recent(self._sent_leave, member.id):
+            return
+        self._sent_leave[member.id] = datetime.now(timezone.utc)
 
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if welcome_channel is not None:
-            await asyncio.sleep(random.uniform(*_DELAY))
-            if not await self._already_sent(welcome_channel, member.mention):
-                await welcome_channel.send(
-                    f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
-                )
+            await welcome_channel.send(
+                f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
+            )
 
         if join_time is None:
             return
-
         elapsed = (datetime.now(timezone.utc) - join_time).total_seconds() / 60
         if elapsed > QUICKLEAVE_MINUTES:
             return

@@ -24,8 +24,10 @@ STICKIES: dict[int, str] = {
 
 # Local bot acts faster so it always beats production's 1 s delay,
 # making production's dedup check see the already-posted sticky and skip.
+# Only the local workspace bot handles stickies.
+# Production sets BOT_ENV=production via start.sh and stays silent.
 _IS_LOCAL = os.getenv("BOT_ENV") != "production"
-_BUMP_DELAY = (0.1, 0.3) if _IS_LOCAL else (0.2, 0.8)
+_BUMP_DELAY = (0.1, 0.3)
 
 _STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "sticky_state.json")
 
@@ -109,6 +111,8 @@ class Sticky(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
+        if not _IS_LOCAL:
+            return
         if message.channel.id not in STICKIES:
             return
         if message.author.id == self.bot.user.id:
@@ -117,24 +121,19 @@ class Sticky(commands.Cog):
 
     @commands.Cog.listener()
     async def on_interaction(self, interaction: discord.Interaction):
+        if not _IS_LOCAL:
+            return
         if interaction.channel_id not in STICKIES:
             return
         if interaction.type != discord.InteractionType.application_command:
             return
-        # Never bump the sticky in the verify channel after a slash command —
-        # the verify response is exactly what the sticky points users to do.
+        # Never bump the verify channel sticky after a slash command.
         if interaction.channel_id == _VERIFY_CHANNEL_ID:
             return
-        # Check by raw data so it works before the command router resolves it.
         cmd_name = (interaction.data or {}).get("name", "")
         if cmd_name == "verify":
             return
-        # Local bot acts quickly; production's 1 s sleep means it always
-        # checks history after local has already posted and skips.
-        if _IS_LOCAL:
-            await asyncio.sleep(0.2)
-        else:
-            await asyncio.sleep(1)
+        await asyncio.sleep(0.2)
         channel = self.bot.get_channel(interaction.channel_id)
         if channel:
             await self._bump_sticky(channel)
