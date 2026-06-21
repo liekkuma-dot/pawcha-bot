@@ -1,6 +1,7 @@
 import asyncio
 import datetime
 import os
+import random
 import discord
 from discord.ext import commands
 
@@ -32,12 +33,12 @@ class Autoresponder(commands.Cog):
         content = message.content.strip().lower()
 
         if content == ".fonts":
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(random.uniform(0.2, 0.9))
             if not await self._already_responded(message.channel):
                 await message.channel.send(file=discord.File(FONTS_IMAGE))
 
         elif content == ".divider":
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(random.uniform(0.2, 0.9))
             if not await self._already_responded(message.channel):
                 try:
                     await message.delete()
@@ -46,7 +47,7 @@ class Autoresponder(commands.Cog):
                 await message.channel.send(file=discord.File(DIVIDER_IMAGE))
 
         elif content.startswith("!ask"):
-            await asyncio.sleep(0.3)
+            await asyncio.sleep(random.uniform(0.2, 0.9))
             if not await self._already_responded(message.channel):
                 await message.channel.send(
                     f"<:credstonap:1513943860915605766> <@&{ASK_ROLE_ID}> *someone is requesting assistance!*"
