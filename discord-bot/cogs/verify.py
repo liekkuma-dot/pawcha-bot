@@ -36,7 +36,7 @@ class Verify(commands.Cog):
             return
 
         await member.add_roles(role)
-        await interaction.response.send_message(VERIFY_TEXT, ephemeral=True)
+        await interaction.response.send_message(VERIFY_TEXT)
 
 
 async def setup(bot: commands.Bot):
