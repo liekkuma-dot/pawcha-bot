@@ -1,5 +1,6 @@
 import asyncio
 import datetime as dt
+import os
 import random
 import discord
 from discord.ext import commands
@@ -13,6 +14,10 @@ QUICKLEAVE_MINUTES  = 30
 THUMBNAIL_URL = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803170742767787/Untitled2363_20260608204750.png?ex=6a2cb1e3&is=6a2b6063&hm=7cce9c955ac0e3589b1a87ff3c3523484c7b2b852c451a84658294eb05b4d4c4&"
 BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514803120956244119/Untitled12_20260609134318.png?ex=6a2cb1d7&is=6a2b6057&hm=1817904b94c4d365c41a77cd7800e345a7f1cab1b7c902e76a2a7eec77437996&"
 
+# Local bot defers to production by waiting longer before checking history.
+_IS_LOCAL = os.getenv("BOT_ENV") != "production"
+_DELAY = (0.9, 1.5) if _IS_LOCAL else (0.1, 0.4)
+
 
 class Welcome(commands.Cog):
     def __init__(self, bot: commands.Bot):
@@ -20,7 +25,7 @@ class Welcome(commands.Cog):
         self._join_times: dict[int, datetime] = {}
 
     async def _already_sent(self, channel: discord.TextChannel, mention: str, window_secs: int = 8) -> bool:
-        """True if this bot already posted a message containing *mention* in the last *window_secs* seconds."""
+        """True if a bot message mentioning *mention* was sent in the last *window_secs* seconds."""
         cutoff = discord.utils.utcnow() - dt.timedelta(seconds=window_secs)
         async for msg in channel.history(limit=10):
             if msg.created_at < cutoff:
@@ -40,7 +45,7 @@ class Welcome(commands.Cog):
         if channel is None:
             return
 
-        await asyncio.sleep(random.uniform(0.3, 0.9))
+        await asyncio.sleep(random.uniform(*_DELAY))
         if await self._already_sent(channel, member.mention):
             return
 
@@ -71,7 +76,7 @@ class Welcome(commands.Cog):
             if channel is None:
                 return
 
-            await asyncio.sleep(random.uniform(0.3, 0.9))
+            await asyncio.sleep(random.uniform(*_DELAY))
             if await self._already_sent(channel, after.mention):
                 return
 
@@ -98,7 +103,7 @@ class Welcome(commands.Cog):
 
         welcome_channel = member.guild.get_channel(WELCOME_CHANNEL_ID)
         if welcome_channel is not None:
-            await asyncio.sleep(random.uniform(0.3, 0.9))
+            await asyncio.sleep(random.uniform(*_DELAY))
             if not await self._already_sent(welcome_channel, member.mention):
                 await welcome_channel.send(
                     f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
