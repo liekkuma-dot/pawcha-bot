@@ -4,39 +4,37 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("BOT_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 
 
 class General(commands.Cog):
-    """General-purpose commands."""
-
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._start_time = time.time()
 
     @commands.command(name="ping")
     async def ping(self, ctx: commands.Context):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         latency = round(self.bot.latency * 1000)
         await ctx.send(f"Pong! Latency: **{latency}ms**")
 
     @commands.command(name="hello")
     async def hello(self, ctx: commands.Context):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await ctx.send(f"Hello, {ctx.author.mention}!")
 
     @commands.command(name="echo")
     async def echo(self, ctx: commands.Context, *, message: str):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await ctx.message.delete()
         await ctx.send(message)
 
     @commands.command(name="userinfo")
     async def userinfo(self, ctx: commands.Context, member: discord.Member = None):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         member = member or ctx.author
         embed = discord.Embed(
@@ -67,7 +65,7 @@ class General(commands.Cog):
 
     @commands.command(name="serverinfo")
     async def serverinfo(self, ctx: commands.Context):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         guild = ctx.guild
         embed = discord.Embed(
@@ -91,7 +89,7 @@ class General(commands.Cog):
 
     @commands.command(name="uptime")
     async def uptime(self, ctx: commands.Context):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         elapsed = int(time.time() - self._start_time)
         hours, remainder = divmod(elapsed, 3600)
@@ -101,7 +99,7 @@ class General(commands.Cog):
     @app_commands.command(name="tax", description="calculate robux after the 30% gamepass tax")
     @app_commands.describe(robux="the amount of robux you want to receive")
     async def tax(self, interaction: discord.Interaction, robux: int):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         charge = round(robux / 0.7)
         after_tax = round(charge * 0.7)

@@ -3,7 +3,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("BOT_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 
 ALLOWED_USER_ID = 1464092636137783491
 ALLOWED_ROLE_ID = 1512519209849065524
@@ -24,7 +24,7 @@ class Moderation(commands.Cog):
     @app_commands.command(name="ban", description="bans a member from pawcha")
     @app_commands.describe(member="The member to ban", reason="Reason for the ban")
     async def ban(self, interaction: discord.Interaction, member: discord.Member, reason: str = "no reason provided"):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await interaction.response.defer(ephemeral=True)
 
@@ -50,7 +50,7 @@ class Moderation(commands.Cog):
     @app_commands.command(name="kick", description="kicks a member from pawcha")
     @app_commands.describe(member="The member to kick", reason="Reason for the kick")
     async def kick(self, interaction: discord.Interaction, member: discord.Member, reason: str = "no reason provided"):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await interaction.response.defer(ephemeral=True)
 
@@ -67,7 +67,7 @@ class Moderation(commands.Cog):
     @app_commands.command(name="unban", description="unbans a member from pawcha")
     @app_commands.describe(user_id="The Discord ID of the user to unban")
     async def unban(self, interaction: discord.Interaction, user_id: str):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await interaction.response.defer(ephemeral=True)
 

@@ -3,7 +3,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-IS_LOCAL = os.getenv("BOT_ENV") != "production"
+IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 
 TICKET_PANEL_CHANNEL_ID = 1504427464494022656
 TICKET_CATEGORY_ID      = 1504258287347175545
@@ -39,7 +39,7 @@ class TicketTypeSelect(discord.ui.Select):
         )
 
     async def callback(self, interaction: discord.Interaction):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await interaction.response.defer(ephemeral=True)
 
@@ -118,7 +118,7 @@ class TicketPanelView(discord.ui.View):
         custom_id="open_ticket_btn",
     )
     async def open_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await interaction.response.send_message(
             "what type of ticket would you like to open?",
@@ -138,7 +138,7 @@ class CloseTicketView(discord.ui.View):
         custom_id="close_ticket_btn",
     )
     async def close_ticket(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         if not is_staff(interaction.user):
             safe_name = interaction.user.name.lower().replace(" ", "-")
@@ -155,13 +155,13 @@ class CloseTicketView(discord.ui.View):
 class Tickets(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        if not IS_LOCAL:
+        if IS_LOCAL:
             bot.add_view(TicketPanelView())
             bot.add_view(CloseTicketView())
 
     @app_commands.command(name="ticket-panel", description="Post the ticket panel in the ticket channel.")
     async def ticket_panel(self, interaction: discord.Interaction):
-        if IS_LOCAL:
+        if not IS_LOCAL:
             return
         await interaction.response.defer(ephemeral=True)
 
