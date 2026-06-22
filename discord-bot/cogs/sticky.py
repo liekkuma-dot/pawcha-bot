@@ -26,7 +26,7 @@ STICKIES: dict[int, str] = {
 # making production's dedup check see the already-posted sticky and skip.
 # Only the local workspace bot handles stickies.
 # Production sets BOT_ENV=production via start.sh and stays silent.
-_IS_LOCAL = os.getenv("BOT_ENV") != "production"
+_IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 _BUMP_DELAY = (0.1, 0.3)
 
 _STATE_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "sticky_state.json")

@@ -6,7 +6,7 @@ from discord.ext import commands
 VERIFY_CHANNEL_ID = 1515174832667623475
 VERIFY_ROLE_ID    = 1504421528970854522
 
-_IS_LOCAL = os.getenv("BOT_ENV") != "production"
+_IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 
 VERIFY_TEXT = (
     "⠀ ⠀ ⠀ ⠀ ⠀<:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464>"

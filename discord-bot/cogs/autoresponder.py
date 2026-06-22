@@ -10,7 +10,7 @@ ASK_ROLE_ID = 1516457635375743107
 
 # Only the local workspace bot (no BOT_ENV set) handles autoresponses.
 # Production sets BOT_ENV=production via start.sh and stays silent.
-_IS_LOCAL = os.getenv("BOT_ENV") != "production"
+_IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 
 
 class Autoresponder(commands.Cog):
