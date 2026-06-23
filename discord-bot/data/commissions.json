@@ -174,5 +174,49 @@
     "payment": "freebie",
     "fastpass": false,
     "status": "finished"
+  },
+  "1518767299148910686": {
+    "guild_id": 1499443664135651562,
+    "channel_id": 1504427513814974634,
+    "customer_id": 1515979676525527173,
+    "customer_name": "slesto",
+    "order_channel_id": 1518565477570580501,
+    "purchased": "3.0 jumbo",
+    "payment": "freebie",
+    "fastpass": false,
+    "status": "processing"
+  },
+  "1518767423786844231": {
+    "guild_id": 1499443664135651562,
+    "channel_id": 1504427513814974634,
+    "customer_id": 1156553660302635079,
+    "customer_name": "2vlm",
+    "order_channel_id": 1518651645054029895,
+    "purchased": "2name 1.0",
+    "payment": "adm",
+    "fastpass": false,
+    "status": "processing"
+  },
+  "1518767592335085571": {
+    "guild_id": 1499443664135651562,
+    "channel_id": 1504427513814974634,
+    "customer_id": 814634250691018803,
+    "customer_name": "n_zyx",
+    "order_channel_id": 1518688669437919282,
+    "purchased": "1.0 necklace",
+    "payment": "freebie",
+    "fastpass": false,
+    "status": "processing"
+  },
+  "1518767732391416002": {
+    "guild_id": 1499443664135651562,
+    "channel_id": 1504427513814974634,
+    "customer_id": 988903805909368872,
+    "customer_name": "deardiaryimdead",
+    "order_channel_id": 1518691430602899496,
+    "purchased": "3.0 jumbo",
+    "payment": "robux",
+    "fastpass": false,
+    "status": "processing"
   }
 }
