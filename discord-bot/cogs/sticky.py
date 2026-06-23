@@ -145,6 +145,10 @@ class Sticky(commands.Cog):
             return
         if message.interaction is not None:
             return
+        # Drop reconnect replays.
+        age = (discord.utils.utcnow() - message.created_at).total_seconds()
+        if age > 30:
+            return
         await self._bump_sticky(message.channel)
 
     @commands.Cog.listener()

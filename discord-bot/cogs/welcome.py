@@ -15,14 +15,17 @@ BANNER_URL    = "https://cdn.discordapp.com/attachments/1512503313034383531/1514
 
 _IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
 
-# Wait this long before checking history + sending.
-# Any other bot instance running old code will have sent within this window.
-_DEFER_SECS = 3.0
+# Reconnect replay guard: events older than this are dropped immediately.
+_MAX_AGE_SECS = 30
+
+# Cross-process dedup: wait before sending, then check if already sent.
+_DEFER_SECS   = 3.0
+_HISTORY_SECS = 15
 
 
-async def _already_sent(channel: discord.TextChannel, mention: str, window_secs: int = 10) -> bool:
-    cutoff = discord.utils.utcnow() - dt.timedelta(seconds=window_secs)
-    async for msg in channel.history(limit=15):
+async def _already_sent(channel: discord.TextChannel, mention: str) -> bool:
+    cutoff = discord.utils.utcnow() - dt.timedelta(seconds=_HISTORY_SECS)
+    async for msg in channel.history(limit=20):
         if msg.created_at < cutoff:
             break
         if not msg.author.bot:
@@ -39,16 +42,24 @@ class Welcome(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self._join_times: dict[int, datetime] = {}
-        # Tracks member IDs currently being processed to block replay duplicates.
-        self._pending_join: set[int] = set()
+        self._pending_join: set[int]  = set()
         self._pending_leave: set[int] = set()
         self._pending_boost: set[int] = set()
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
         self._join_times[member.id] = datetime.now(timezone.utc)
+
         if not _IS_LOCAL:
             return
+
+        # Drop reconnect replays — genuine joins have joined_at within the last few seconds.
+        if member.joined_at:
+            age = (discord.utils.utcnow() - member.joined_at).total_seconds()
+            if age > _MAX_AGE_SECS:
+                print(f"[welcome] skipping stale join for {member} (age={age:.0f}s)")
+                return
+
         if member.id in self._pending_join:
             return
         self._pending_join.add(member.id)
@@ -58,6 +69,7 @@ class Welcome(commands.Cog):
                 return
             await asyncio.sleep(_DEFER_SECS)
             if await _already_sent(channel, member.mention):
+                print(f"[welcome] join already sent for {member.mention}, skipping")
                 return
             description = (
                 f"# ⋮ welc {member.mention} <:credstoawh:1513945288673591296> <:credstoawh:1513945345132859464>\n\n"
@@ -76,6 +88,7 @@ class Welcome(commands.Cog):
             embed = discord.Embed(description=description, color=0xFBEEF5)
             embed.set_thumbnail(url=THUMBNAIL_URL)
             embed.set_image(url=BANNER_URL)
+            print(f"[welcome] sending join message for {member}")
             await channel.send(embed=embed)
         finally:
             self._pending_join.discard(member.id)
@@ -85,6 +98,13 @@ class Welcome(commands.Cog):
         if not _IS_LOCAL:
             return
         if before.premium_since is None and after.premium_since is not None:
+            # Replay guard: boost timestamp should be very recent.
+            if after.premium_since:
+                age = (discord.utils.utcnow() - after.premium_since).total_seconds()
+                if age > _MAX_AGE_SECS:
+                    print(f"[welcome] skipping stale boost for {after} (age={age:.0f}s)")
+                    return
+
             if after.id in self._pending_boost:
                 return
             self._pending_boost.add(after.id)
@@ -119,6 +139,7 @@ class Welcome(commands.Cog):
         join_time = self._join_times.pop(member.id, None)
         if not _IS_LOCAL:
             return
+
         if member.id in self._pending_leave:
             return
         self._pending_leave.add(member.id)
@@ -127,6 +148,7 @@ class Welcome(commands.Cog):
             if welcome_channel is not None:
                 await asyncio.sleep(_DEFER_SECS)
                 if not await _already_sent(welcome_channel, member.mention):
+                    print(f"[welcome] sending leave message for {member}")
                     await welcome_channel.send(
                         f"**goodbye** {member.mention}, we hope u enjoyed your stay !!"
                     )

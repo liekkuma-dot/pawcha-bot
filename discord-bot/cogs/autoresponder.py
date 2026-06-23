@@ -1,4 +1,3 @@
-import asyncio
 import os
 import discord
 from discord.ext import commands
@@ -8,9 +7,10 @@ DIVIDER_IMAGE = os.path.join(os.path.dirname(__file__), "..", "data", "divider.p
 
 ASK_ROLE_ID = 1516457635375743107
 
-# Only the local workspace bot (no BOT_ENV set) handles autoresponses.
-# Production sets BOT_ENV=production via start.sh and stays silent.
 _IS_LOCAL = os.getenv("BOT_ACTIVE") == "1"
+
+# Drop any message event older than this — it's a reconnect replay.
+_MAX_AGE_SECS = 30
 
 
 class Autoresponder(commands.Cog):
@@ -22,6 +22,11 @@ class Autoresponder(commands.Cog):
         if not _IS_LOCAL:
             return
         if message.author.bot:
+            return
+
+        # Reconnect replay guard — skip stale events.
+        age = (discord.utils.utcnow() - message.created_at).total_seconds()
+        if age > _MAX_AGE_SECS:
             return
 
         content = message.content.strip().lower()
